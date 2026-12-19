@@ -27,12 +27,14 @@ class WalletWallyApp extends StatelessWidget {
 
   final LanguageService languageService;
   final SettingsService settingsService;
+  final VaultRepository repository;
 
   WalletWallyApp({
     super.key,
     required this.languageService,
     required this.settingsService,
-  });
+    VaultRepository? repository,
+  }) : repository = repository ?? VaultRepository();
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +79,7 @@ class WalletWallyApp extends StatelessWidget {
 
           home: _WalletWallyController(
             key: _controllerKey,
+            repository: repository,
             settingsService: settingsService,
           ),
         );
@@ -139,15 +142,20 @@ class _UserActivityBoundary extends StatelessWidget {
 
 class _WalletWallyController extends StatefulWidget {
   final SettingsService settingsService;
+  final VaultRepository repository;
 
-  const _WalletWallyController({super.key, required this.settingsService});
+  const _WalletWallyController({
+    super.key,
+    required this.settingsService,
+    required this.repository,
+  });
 
   @override
   State<_WalletWallyController> createState() => _WalletWallyControllerState();
 }
 
 class _WalletWallyControllerState extends State<_WalletWallyController> {
-  final VaultRepository _repository = VaultRepository();
+  VaultRepository get _repository => widget.repository;
 
   Timer? _autoLockTimer;
   late final AppLifecycleListener _appLifecycleListener;
@@ -648,6 +656,12 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
           onExportVault: _export,
           onImportVault: _importFromWorkspace,
           onImportPickedVault: _importPickedVault,
+          onCheckSession: () async {
+            final opened = _opened;
+            if (opened == null) throw StateError('Locked');
+            await _repository.readRaw(opened: opened);
+            if (!identical(_opened, opened)) throw StateError('Session changed');
+          },
           onPersist: _persistOpenedVault,
         ),
         if (_busy) ...[

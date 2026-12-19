@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'language_scope.dart';
 
 class LanguageDropdown extends StatelessWidget {
-  const LanguageDropdown({super.key});
+  final ValueChanged<String> onSelected;
+
+  const LanguageDropdown({super.key, required this.onSelected});
 
   @override
   Widget build(BuildContext context) {
@@ -24,9 +26,8 @@ class LanguageDropdown extends StatelessWidget {
                 child: Text(language.name),
               ),
           ],
-          onChanged: (code) async {
-            if (code == null) return;
-            await languageService.setLanguage(code);
+          onChanged: (code) {
+            if (code != null) onSelected(code);
           },
         ),
       ],

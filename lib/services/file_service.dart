@@ -22,6 +22,33 @@ class FileService {
   static bool isVaultFileName(String name) =>
       name.toLowerCase().endsWith('.kwvault');
 
+  static bool isModuleFileName(String name) =>
+      name.toLowerCase().endsWith('.kwmodule');
+
+  static Future<PickedGenericFile?> pickModule(String title) async {
+    final file = await ExternalUiGuard.run(
+      () => FilePicker.pickFile(
+        dialogTitle: title,
+        type: FileType.custom,
+        allowedExtensions: const ['kwmodule'],
+      ),
+    );
+    if (file == null) return null;
+    return PickedGenericFile(name: file.name, bytes: await file.readAsBytes());
+  }
+
+  static Future<Uri?> saveModule(Uint8List bytes, String title) {
+    return ExternalUiGuard.run(
+      () => FilePicker.saveFile(
+        dialogTitle: title,
+        fileName: 'WalletWally-${DateTime.now().millisecondsSinceEpoch}.kwmodule',
+        type: FileType.custom,
+        allowedExtensions: const ['kwmodule'],
+        bytes: bytes,
+      ),
+    );
+  }
+
   static Future<PickedVaultFile?> pickVault({
     required String dialogTitle,
   }) async {

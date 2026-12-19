@@ -6,12 +6,15 @@ import 'package:flutter/material.dart';
 import '../core/crypto/key_generators.dart';
 import '../core/crypto/kwvlock.dart';
 import '../core/vault/vault.dart';
+import '../core/vault/vault_module.dart';
 import '../core/vault/vault_node.dart';
 import '../services/clipboard_service.dart';
 import '../services/file_service.dart';
 import '../services/lock_file_service.dart';
 import 'settings_dialog.dart';
 import 'language_scope.dart';
+import 'module_dialog.dart';
+import 'vault_tree.dart';
 
 enum _WalletOverflowAction { importVault, exportVault, encrypt, decrypt }
 
@@ -24,6 +27,7 @@ class WalletPage extends StatefulWidget {
   final Future<void> Function() onImportVault;
   final Future<void> Function(PickedVaultFile picked) onImportPickedVault;
   final Future<void> Function() onPersist;
+  final Future<void> Function() onCheckSession;
 
   const WalletPage({
     super.key,
@@ -35,6 +39,7 @@ class WalletPage extends StatefulWidget {
     required this.onImportVault,
     required this.onImportPickedVault,
     required this.onPersist,
+    required this.onCheckSession,
   });
 
   @override
@@ -310,12 +315,76 @@ class _WalletPageState extends State<WalletPage> {
     });
   }
 
+  void _message(String key) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(LanguageScope.of(context).text(key))),
+    );
+  }
+
+  Future<void> _transfer(Future<void> Function() action) async {
+    if (_busy || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await action();
+    } catch (_) {
+      _message('transfer.failed');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _exportModule() => _transfer(() async {
+    final language = LanguageScope.of(context);
+    final vault = widget.vault;
+    final selection = await selectModuleItems(context, vault.root);
+    if (!mounted || selection == null || widget.vault != vault) return;
+    final password = await modulePassword(context);
+    if (!mounted || password == null || widget.vault != vault) return;
+    final bytes = await selection.encrypt(password);
+    if (!mounted || widget.vault != vault) return;
+    await widget.onCheckSession();
+    if (!mounted || widget.vault != vault) return;
+    final saved = await FileService.saveModule(bytes, language.text('transfer.export'));
+    if (saved != null) _message('transfer.exported');
+  });
+
+  Future<void> _importModule([PickedGenericFile? file]) => _transfer(() async {
+    final vault = widget.vault;
+    final picked = file ?? await FileService.pickModule(LanguageScope.of(context).text('transfer.import'));
+    if (!mounted || picked == null || widget.vault != vault) return;
+    final password = await modulePassword(context, fileName: picked.name);
+    if (!mounted || password == null || widget.vault != vault) return;
+    final VaultModule module;
+    try {
+      module = await VaultModule.decrypt(picked.bytes, password);
+    } catch (_) {
+      _message('transfer.invalid');
+      return;
+    }
+    if (!mounted || widget.vault != vault) return;
+    final folder = await module.insert(vault.root, widget.onPersist);
+    if (!mounted || widget.vault != vault) return;
+    _selected = folder;
+    _message('transfer.imported');
+  });
+
+  Future<void> _move(VaultNode node, VaultNode target) => _transfer(() async {
+    final vault = widget.vault;
+    await moveNode(vault.root, node, target, widget.onPersist);
+    if (mounted && widget.vault == vault) _selected = node;
+  });
+
   Future<void> _importFile() async {
     final languageService = LanguageScope.of(context);
     final picked = await FileService.pickAnyFile(
       dialogTitle: languageService.text('fileDialogs.importFile'),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
+    if (FileService.isModuleFileName(picked.name)) {
+      await _importModule(picked);
+      return;
+    }
 
     // "Import key" is intentionally separate from "Import vault".
     // Refuse vault backups here instead of treating them as arbitrary binary
@@ -587,6 +656,24 @@ class _WalletPageState extends State<WalletPage> {
     final windowWidth = MediaQuery.sizeOf(context).width;
     final compactAppBar = windowWidth < 760;
     final showActionLabels = windowWidth >= 1180;
+    final tree = VaultTree(
+      root: widget.vault.root,
+      selected: selected,
+      onSelected: (node) => setState(() => _selected = node),
+      onMove: _busy ? null : _move,
+    );
+    final toolbox = _Toolbox(
+      busy: _busy,
+      onAddGroup: _addGroup,
+      onAddKey: _addKey,
+      onAddText: _addText,
+      onImportFile: _importFile,
+      onExportModule: _exportModule,
+      onImportModule: _importModule,
+      canEditSelection: !identical(selected, widget.vault.root),
+      onRename: _renameSelected,
+      onDelete: _deleteSelected,
+    );
     final revisionLabel = languageService.text(
       'wallet.revision',
       parameters: {'revision': widget.revision},
@@ -764,6 +851,7 @@ class _WalletPageState extends State<WalletPage> {
           const SizedBox(width: 8),
         ],
       ),
+      bottomNavigationBar: _busy ? const LinearProgressIndicator() : null,
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -772,22 +860,9 @@ class _WalletPageState extends State<WalletPage> {
               return ListView(
                 padding: const EdgeInsets.all(12),
                 children: [
-                  _Toolbox(
-                    busy: _busy,
-                    onAddGroup: _addGroup,
-                    onAddKey: _addKey,
-                    onAddText: _addText,
-                    onImportFile: _importFile,
-                    canEditSelection: !identical(selected, widget.vault.root),
-                    onRename: _renameSelected,
-                    onDelete: _deleteSelected,
-                  ),
+                  toolbox,
                   const SizedBox(height: 8),
-                  _TreePanel(
-                    root: widget.vault.root,
-                    selected: selected,
-                    onSelected: (node) => setState(() => _selected = node),
-                  ),
+                  tree,
                   const SizedBox(height: 12),
                   _DetailsPanel(node: selected),
                 ],
@@ -806,17 +881,7 @@ class _WalletPageState extends State<WalletPage> {
                       children: [
                         Padding(
                           padding: const EdgeInsets.all(8),
-                          child: _Toolbox(
-                            busy: _busy,
-                            onAddGroup: _addGroup,
-                            onAddKey: _addKey,
-                            onAddText: _addText,
-                            onImportFile: _importFile,
-                            canEditSelection:
-                                !identical(selected, widget.vault.root),
-                            onRename: _renameSelected,
-                            onDelete: _deleteSelected,
-                          ),
+                          child: toolbox,
                         ),
                         const Divider(height: 1),
                         Expanded(
@@ -824,12 +889,7 @@ class _WalletPageState extends State<WalletPage> {
                             padding: const EdgeInsets.all(8),
                             child: Align(
                               alignment: Alignment.topLeft,
-                              child: _TreePanel(
-                                root: widget.vault.root,
-                                selected: selected,
-                                onSelected:
-                                    (node) => setState(() => _selected = node),
-                              ),
+                              child: tree,
                             ),
                           ),
                         ),
@@ -1626,6 +1686,8 @@ class _Toolbox extends StatelessWidget {
   final VoidCallback onAddKey;
   final VoidCallback onAddText;
   final VoidCallback onImportFile;
+  final VoidCallback onExportModule;
+  final VoidCallback onImportModule;
   final bool canEditSelection;
   final VoidCallback onRename;
   final VoidCallback onDelete;
@@ -1636,6 +1698,8 @@ class _Toolbox extends StatelessWidget {
     required this.onAddKey,
     required this.onAddText,
     required this.onImportFile,
+    required this.onExportModule,
+    required this.onImportModule,
     required this.canEditSelection,
     required this.onRename,
     required this.onDelete,
@@ -1682,104 +1746,18 @@ class _Toolbox extends StatelessWidget {
             foregroundColor: Theme.of(context).colorScheme.error,
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _TreePanel extends StatelessWidget {
-  final VaultNode root;
-  final VaultNode selected;
-  final ValueChanged<VaultNode> onSelected;
-
-  const _TreePanel({
-    required this.root,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _NodeTile(
-      node: root,
-      selected: selected,
-      onSelected: onSelected,
-      depth: 0,
-    );
-  }
-}
-
-// Display the current product name for the original built-in root only.
-String _displayName(VaultNode node) {
-  if (node.isGroup && node.id == 'root' && node.name == 'WalletWalley') {
-    return 'WalletWally';
-  }
-  return node.name;
-}
-
-class _NodeTile extends StatelessWidget {
-  final VaultNode node;
-  final VaultNode selected;
-  final ValueChanged<VaultNode> onSelected;
-  final int depth;
-
-  const _NodeTile({
-    required this.node,
-    required this.selected,
-    required this.onSelected,
-    required this.depth,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final languageService = LanguageScope.of(context);
-
-    String kindLabel(String kind) {
-      final translated = languageService.text('details.kinds.$kind');
-      return translated == '[details.kinds.$kind]' ? kind : translated;
-    }
-
-    if (node.isGroup) {
-      return ExpansionTile(
-        key: PageStorageKey(node.id),
-        initiallyExpanded: depth < 2,
-        leading: const Icon(Icons.folder_outlined),
-        title: InkWell(
-          onTap: () => onSelected(node),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              _displayName(node),
-              style:
-                  identical(node, selected)
-                      ? TextStyle(color: Theme.of(context).colorScheme.primary)
-                      : null,
-            ),
-          ),
+        const Divider(height: 1),
+        TextButton.icon(
+          onPressed: busy ? null : onExportModule,
+          icon: const Icon(Icons.outbox_outlined, size: 18),
+          label: Text(languageService.text('transfer.export')),
         ),
-        children:
-            node.children
-                .map(
-                  (child) => Padding(
-                    padding: const EdgeInsets.only(left: 12),
-                    child: _NodeTile(
-                      node: child,
-                      selected: selected,
-                      onSelected: onSelected,
-                      depth: depth + 1,
-                    ),
-                  ),
-                )
-                .toList(),
-      );
-    }
-
-    return ListTile(
-      selected: identical(node, selected),
-      leading: const Icon(Icons.key),
-      title: Text(node.name),
-      subtitle: node.kind.isEmpty ? null : Text(kindLabel(node.kind)),
-      onTap: () => onSelected(node),
+        TextButton.icon(
+          onPressed: busy ? null : onImportModule,
+          icon: const Icon(Icons.move_to_inbox_outlined, size: 18),
+          label: Text(languageService.text('transfer.import')),
+        ),
+      ],
     );
   }
 }
@@ -1820,7 +1798,7 @@ class _DetailsPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(_displayName(node), style: Theme.of(context).textTheme.headlineMedium),
+        Text(nodeDisplayName(node), style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
           node.isGroup
