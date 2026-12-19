@@ -1709,6 +1709,14 @@ class _TreePanel extends StatelessWidget {
   }
 }
 
+// Display the current product name for the original built-in root only.
+String _displayName(VaultNode node) {
+  if (node.isGroup && node.id == 'root' && node.name == 'WalletWalley') {
+    return 'WalletWally';
+  }
+  return node.name;
+}
+
 class _NodeTile extends StatelessWidget {
   final VaultNode node;
   final VaultNode selected;
@@ -1741,7 +1749,7 @@ class _NodeTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              node.name,
+              _displayName(node),
               style:
                   identical(node, selected)
                       ? TextStyle(color: Theme.of(context).colorScheme.primary)
@@ -1812,7 +1820,7 @@ class _DetailsPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(node.name, style: Theme.of(context).textTheme.headlineMedium),
+        Text(_displayName(node), style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
           node.isGroup

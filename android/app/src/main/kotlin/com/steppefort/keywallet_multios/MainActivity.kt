@@ -46,7 +46,7 @@ class MainActivity : FlutterActivity() {
                         val clipboard =
                             getSystemService(Context.CLIPBOARD_SERVICE)
                                 as ClipboardManager
-                        val clip = ClipData.newPlainText("WalletWalley", text)
+                        val clip = ClipData.newPlainText("WalletWally", text)
 
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                             val extras = PersistableBundle()
@@ -149,7 +149,7 @@ class MainActivity : FlutterActivity() {
                 clipboard.clearPrimaryClip()
             } else {
                 clipboard.setPrimaryClip(
-                    ClipData.newPlainText("WalletWalley", ""),
+                    ClipData.newPlainText("WalletWally", ""),
                 )
             }
 

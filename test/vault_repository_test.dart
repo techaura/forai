@@ -7,6 +7,8 @@ import 'package:keywallet_multios/core/crypto/kwv1_crypto.dart';
 import 'package:keywallet_multios/core/formats/kwv2.dart';
 import 'package:keywallet_multios/core/vault/vault_repository.dart';
 
+import 'test_revision_store.dart';
+
 // Written by 536a662 with a one-character password and one PBKDF2 iteration.
 const _legacyVault =
     'S1dWMQEAAAADAAAAAAAAAOSlFEOdVga3kCzHV+ijztA/6OJ9Nx9i1EireMU5fheY'
@@ -24,7 +26,7 @@ void main() {
   setUp(() async {
     final dir = await Directory.systemTemp.createTemp('kwv2-');
     addTearDown(() => dir.delete(recursive: true));
-    repo = VaultRepository(directory: dir);
+    repo = VaultRepository(directory: dir, store: TestRevisionStore());
     target = File('${dir.path}/${VaultRepository.localFileName}');
   });
 
@@ -38,6 +40,7 @@ void main() {
       repo.open(
         password: 'x',
         imported: raw,
+        confirm: unexpectedReview,
         requestMigration: unexpectedPrompt,
       ),
       throwsA(isA<Kwv1CryptoException>()),
@@ -51,21 +54,37 @@ void main() {
       final raw = base64Decode(_legacyVault);
       await target.writeAsBytes(raw);
       await expectLater(
-        repo.open(password: 'bad', requestMigration: unexpectedPrompt),
+        repo.open(
+          password: 'bad',
+          requestMigration: unexpectedPrompt,
+          confirm: unexpectedReview,
+        ),
         throwsA(isA<Kwv1CryptoException>()),
       );
       expect(
-        await repo.open(password: 'x', requestMigration: () async => null),
+        await repo.open(
+          password: 'x',
+          requestMigration: () async => null,
+          confirm: unexpectedReview,
+        ),
         isNull,
       );
       await expectLater(
-        repo.open(password: 'x', requestMigration: () async => 'short'),
+        repo.open(
+          password: 'x',
+          requestMigration: () async => 'short',
+          confirm: unexpectedReview,
+        ),
         throwsArgumentError,
       );
       expect(await repo.readRaw(), raw);
       final blocker = await Directory('${target.path}.tmp').create();
       await expectLater(
-        repo.open(password: 'x', requestMigration: () async => password),
+        repo.open(
+          password: 'x',
+          requestMigration: () async => password,
+          confirm: unexpectedReview,
+        ),
         throwsA(isA<FileSystemException>()),
       );
       expect(await repo.readRaw(), raw);
@@ -73,6 +92,7 @@ void main() {
       final opened =
           (await repo.open(
             password: 'x',
+            confirm: unexpectedReview,
             requestMigration: () async => password,
           ))!;
       addTearDown(opened.key.destroy);
@@ -118,7 +138,11 @@ void main() {
       expect(third.salt, isNot(second.salt));
       expect(third.revision, 3);
       await expectLater(
-        repo.open(password: password, requestMigration: unexpectedPrompt),
+        repo.open(
+          password: password,
+          requestMigration: unexpectedPrompt,
+          confirm: unexpectedReview,
+        ),
         throwsA(isA<SecretBoxAuthenticationError>()),
       );
       raw.last ^= 1;
@@ -126,6 +150,7 @@ void main() {
         repo.open(
           password: password,
           imported: raw,
+          confirm: unexpectedReview,
           requestMigration: unexpectedPrompt,
         ),
         throwsA(isA<SecretBoxAuthenticationError>()),
@@ -134,6 +159,7 @@ void main() {
       final reopened =
           (await repo.open(
             password: replacement,
+            confirm: unexpectedReview,
             requestMigration: unexpectedPrompt,
           ))!;
       addTearDown(reopened.key.destroy);

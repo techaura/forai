@@ -36,6 +36,8 @@ class _SettingsDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const LanguageDropdown(),
+              const SizedBox(height: 12),
+              Text('${languageService.productName} 1.0'),
               if (onChangePassword != null)
                 TextButton.icon(
                   onPressed: () {

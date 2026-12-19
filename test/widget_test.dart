@@ -92,8 +92,8 @@ void main() {
     },
   );
 
-  test('WalletWalleyApp can be constructed', () {
-    final app = WalletWalleyApp(
+  test('WalletWallyApp can be constructed', () {
+    final app = WalletWallyApp(
       languageService: LanguageService(),
       settingsService: SettingsService(),
     );

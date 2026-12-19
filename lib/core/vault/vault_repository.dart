@@ -1,97 +1,167 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 import 'package:cryptography/cryptography.dart'
     show SecretBoxAuthenticationError;
-import 'package:path_provider/path_provider.dart';
 
 import '../crypto/kwv1_crypto.dart';
 import '../crypto/kwv2_crypto.dart';
 import '../formats/kwv2.dart';
+import 'revision_store.dart';
 import 'vault.dart';
+import 'vault_files.dart';
+
+enum VaultReview { unverified, replacement, rollback, conflict }
+
+typedef ConfirmVault =
+    Future<bool> Function(VaultReview reason, int incoming, int? previous);
 
 class OpenedVault {
   final Vault vault;
-  final int revision;
+  final VaultStamp stamp;
   final Kwv2Key key;
 
-  const OpenedVault(this.vault, this.revision, this.key);
+  const OpenedVault(this.vault, this.stamp, this.key);
+
+  int get revision => stamp.revision;
 }
 
 class VaultRepository {
-  static const String localFileName = 'vault.kwvault';
+  static const String localFileName = VaultFiles.fileName;
   final Directory? directory;
+  final Directory? legacyDirectory;
+  final RevisionStore _store;
   bool _inProgress = false;
 
-  VaultRepository({this.directory});
+  VaultRepository({this.directory, this.legacyDirectory, RevisionStore? store})
+    : _store = store ?? DeviceRevisionStore();
 
-  Future<File> _vaultFile() async {
-    final dir = directory ?? await getApplicationSupportDirectory();
-    await dir.create(recursive: true);
-    final target = File('${dir.path}${Platform.pathSeparator}$localFileName');
-    final backup = File('${target.path}.bak');
-    if (!await target.exists() && await backup.exists()) {
-      await backup.rename(target.path);
-    }
-    return target;
-  }
+  Future<bool> exists() =>
+      _exclusive((files) async => await files.source() != null);
 
-  Future<bool> exists() async => (await _vaultFile()).exists();
+  Future<Uint8List> readRaw({OpenedVault? opened}) => _exclusive((files) async {
+    final raw = await files.read();
+    if (opened != null) await _checkSession(opened, raw);
+    return raw;
+  });
 
-  Future<Uint8List> readRaw() async {
-    final file = await _vaultFile();
-    if (!await file.exists()) {
-      throw const FileSystemException('Local KeyWallet vault does not exist');
-    }
-    return file.readAsBytes();
-  }
-
-  // A lock followed by an immediate unlock must not race an earlier commit.
-  Future<T> _exclusive<T>(Future<T> Function() operation) async {
+  Future<T> _exclusive<T>(Future<T> Function(VaultFiles) operation) async {
     if (_inProgress) throw StateError('Vault operation already in progress');
     _inProgress = true;
     try {
-      return await operation();
+      final files = await VaultFiles.locate(
+        _store,
+        directory: directory,
+        legacyDirectory: legacyDirectory,
+      );
+      return await files.locked(operation);
     } finally {
       _inProgress = false;
     }
   }
 
-  Future<OpenedVault> create(String password) => _exclusive(() async {
-    if (await exists()) throw StateError('Local vault already exists');
-    return _writeWithNewKey(Vault.empty(), 1, password);
+  Future<void> _checkSession(OpenedVault opened, Uint8List raw) async {
+    if (await _store.read() != opened.stamp ||
+        await vaultDigest(raw) != opened.stamp.digest) {
+      throw const RevisionStoreException();
+    }
+  }
+
+  Future<OpenedVault> create(String password) => _exclusive((files) async {
+    if (await files.source() != null) {
+      throw StateError('Local vault already exists');
+    }
+    return _writeWithNewKey(
+      files,
+      Vault.empty(),
+      1,
+      password,
+      await _store.read(),
+    );
   });
 
-  /// A null migration password cancels the operation, including an import.
-  /// The prompt is shown only after authenticating the legacy vault.
+  /// Both review and password migration may be cancelled without replacing
+  /// either the local file or its trusted revision.
   Future<OpenedVault?> open({
     required String password,
     required Future<String?> Function() requestMigration,
+    required ConfirmVault confirm,
     Uint8List? imported,
-  }) => _exclusive(() async {
+  }) => _exclusive((files) async {
     final raw =
-        imported == null ? await readRaw() : Uint8List.fromList(imported);
+        imported == null ? await files.read() : Uint8List.fromList(imported);
     if (raw.length >= 4 && String.fromCharCodes(raw, 0, 4) == 'KWV1') {
       final legacy = await Kwv1Crypto.decrypt(raw, password);
+      final active = await _store.read();
+      final revision = legacy.container.revision;
+      // KWV1 lacks an authenticated vault ID. Treat it as a different wallet.
+      if (active != null &&
+          !await confirm(VaultReview.replacement, revision, active.revision)) {
+        return null;
+      }
       final newPassword = await requestMigration();
       if (newPassword == null) return null;
       return _writeWithNewKey(
+        files,
         legacy.vault,
-        legacy.container.revision,
+        revision,
         newPassword,
+        active,
       );
     }
 
     final container = Kwv2Container.parse(raw);
     final key = await Kwv2Key.unlock(container, password);
+    var accepted = false;
     try {
       final vault = await key.decrypt(container);
-      if (imported != null) await _writeRawSafely(raw);
-      return OpenedVault(vault, container.revision, key);
-    } catch (_) {
-      key.destroy();
-      rethrow;
+      final active = await _store.read();
+      final id = base64Url.encode(container.vaultId);
+      final known = active?.id == id ? active : await _store.read(id);
+      final incoming = container.revision;
+      final digest = await vaultDigest(raw);
+      VaultReview? reason;
+      if (known != null && incoming < known.revision) {
+        reason = VaultReview.rollback;
+      } else if (known != null &&
+          incoming == known.revision &&
+          digest != known.digest) {
+        reason = VaultReview.conflict;
+      } else if (active == null) {
+        reason = VaultReview.unverified;
+      } else if (id != active.id) {
+        reason = VaultReview.replacement;
+      }
+      if (reason != null &&
+          !await confirm(
+            reason,
+            incoming,
+            known?.revision ?? active?.revision,
+          )) {
+        return null;
+      }
+
+      final OpenedVault result;
+      if (reason == VaultReview.rollback || reason == VaultReview.conflict) {
+        final next = known!.revision + 1;
+        final restored = await key.encrypt(vault, next);
+        result = await _commit(files, vault, key, restored, active);
+      } else {
+        final stamp = (id: id, revision: incoming, digest: digest);
+        await files.commit(
+          raw,
+          stamp,
+          active,
+          replaceFile: imported != null || !await files.target.exists(),
+        );
+        result = OpenedVault(vault, stamp, key);
+      }
+      accepted = true;
+      return result;
+    } finally {
+      if (!accepted) key.destroy();
     }
   });
 
@@ -99,22 +169,27 @@ class VaultRepository {
     OpenedVault opened,
     String currentPassword,
     String newPassword,
-  ) => _exclusive(() async {
+  ) => _exclusive((files) async {
+    await _checkSession(opened, await files.read());
     if (!await opened.key.matches(currentPassword)) {
       throw SecretBoxAuthenticationError();
     }
     return _writeWithNewKey(
+      files,
       opened.vault,
       opened.revision + 1,
       newPassword,
+      opened.stamp,
       previous: opened.key,
     );
   });
 
   Future<OpenedVault> _writeWithNewKey(
+    VaultFiles files,
     Vault vault,
     int revision,
-    String password, {
+    String password,
+    VaultStamp? active, {
     Kwv2Key? previous,
   }) async {
     final key = await Kwv2Key.create(password, previous: previous);
@@ -135,60 +210,41 @@ class VaultRepository {
       } finally {
         checkKey.destroy();
       }
-      await _writeRawSafely(raw);
-      return OpenedVault(vault, revision, key);
+      return await _commit(files, vault, key, raw, active);
     } catch (_) {
       key.destroy();
       rethrow;
     }
   }
 
-  Future<OpenedVault> save(OpenedVault opened) => _exclusive(() async {
-    final revision = opened.revision + 1;
+  Future<OpenedVault> _commit(
+    VaultFiles files,
+    Vault vault,
+    Kwv2Key key,
+    Uint8List raw,
+    VaultStamp? active,
+  ) async {
+    final container = Kwv2Container.parse(raw);
+    final stamp = (
+      id: base64Url.encode(container.vaultId),
+      revision: container.revision,
+      digest: await vaultDigest(raw),
+    );
+    await files.commit(raw, stamp, active, replaceFile: true);
+    return OpenedVault(vault, stamp, key);
+  }
+
+  Future<OpenedVault> save(OpenedVault opened) => _exclusive((files) async {
+    await _checkSession(opened, await files.read());
     final vault = opened.vault;
     final before = vault.updatedAt;
     vault.updatedAt = DateTime.now().toUtc().toIso8601String();
     try {
-      final raw = await opened.key.encrypt(vault, revision);
-      await _writeRawSafely(raw);
-      return OpenedVault(vault, revision, opened.key);
+      final raw = await opened.key.encrypt(vault, opened.revision + 1);
+      return await _commit(files, vault, opened.key, raw, opened.stamp);
     } catch (_) {
       vault.updatedAt = before;
       rethrow;
     }
   });
-
-  Future<void> _writeRawSafely(Uint8List bytes) async {
-    final target = await _vaultFile();
-    final temp = File('${target.path}.tmp');
-    final backup = File('${target.path}.bak');
-    try {
-      await temp.writeAsBytes(bytes, flush: true);
-      if (!const ListEquality<int>().equals(await temp.readAsBytes(), bytes)) {
-        throw const FileSystemException('Vault write verification failed');
-      }
-      if (await target.exists()) {
-        await target.rename(backup.path);
-      }
-      try {
-        await temp.rename(target.path);
-      } catch (_) {
-        if (await backup.exists() && !await target.exists()) {
-          await backup.rename(target.path);
-        }
-        rethrow;
-      }
-    } finally {
-      // After a successful rename the new password is already in effect.
-      // Cleanup errors must not make a committed change look like a failure.
-      try {
-        if (await temp.exists()) await temp.delete();
-        if (await target.exists() && await backup.exists()) {
-          await backup.delete();
-        }
-      } on FileSystemException {
-        // A subsequent write can replace stale files.
-      }
-    }
-  }
 }
