@@ -156,11 +156,16 @@ class Kwv2Key {
       nonce: container.nonce,
       mac: Mac(container.tag),
     );
-    final plain = await _aes.decrypt(
+    final decrypted = await _aes.decrypt(
       box,
       secretKey: _key,
       aad: container.header,
     );
+    final plain =
+        decrypted is Uint8List ? decrypted : Uint8List.fromList(decrypted);
+    if (!identical(plain, decrypted)) {
+      decrypted.fillRange(0, decrypted.length, 0);
+    }
     try {
       if (container.purpose == ContainerPurpose.module) {
         const start = Kwv2Container.moduleLengthSize;

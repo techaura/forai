@@ -345,13 +345,18 @@ class _WalletPageState extends State<WalletPage> {
     if (!mounted || widget.vault != vault) return;
     await widget.onCheckSession();
     if (!mounted || widget.vault != vault) return;
-    final saved = await FileService.saveModule(bytes, language.text('transfer.export'));
+    final saved = await FileService.saveModule(
+      bytes,
+      language.text('transfer.export'),
+    );
     if (saved != null) _message('transfer.exported');
   });
 
   Future<void> _importModule([PickedGenericFile? file]) => _transfer(() async {
     final vault = widget.vault;
-    final picked = file ?? await FileService.pickModule(LanguageScope.of(context).text('transfer.import'));
+    final picked = file ?? await FileService.pickModule(
+      LanguageScope.of(context).text('transfer.import'),
+    );
     if (!mounted || picked == null || widget.vault != vault) return;
     final password = await modulePassword(context, fileName: picked.name);
     if (!mounted || password == null || widget.vault != vault) return;
@@ -366,7 +371,10 @@ class _WalletPageState extends State<WalletPage> {
     final folder = await module.insert(vault.root, widget.onPersist);
     if (!mounted || widget.vault != vault) return;
     _selected = folder;
-    _message('transfer.imported');
+    // A failed revision check locks the wallet and removes this page.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.vault == vault) _message('transfer.imported');
+    });
   });
 
   Future<void> _move(VaultNode node, VaultNode target) => _transfer(() async {
@@ -390,7 +398,6 @@ class _WalletPageState extends State<WalletPage> {
     // Refuse vault backups here instead of treating them as arbitrary binary
     // artifacts or silently changing the meaning of this button.
     if (FileService.isVaultFileName(picked.name)) {
-      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(languageService.text('importKey.wrongVault'))),
       );

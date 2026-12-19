@@ -39,7 +39,10 @@ class _VaultTreeState extends State<VaultTree> {
   void didUpdateWidget(VaultTree oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.root != oldWidget.root) _expanded.clear();
-    _expanded.removeWhere((node, _) => !subtree(widget.root).contains(node));
+    if (_expanded.isNotEmpty) {
+      final live = subtree(widget.root).toSet();
+      _expanded.removeWhere((node, _) => !live.contains(node));
+    }
     if (widget.selected != null && widget.selected != oldWidget.selected) {
       _reveal(widget.root, widget.selected!);
     }
@@ -107,13 +110,17 @@ class _VaultTreeState extends State<VaultTree> {
     final selection = widget.selection;
     final colors = Theme.of(context).colorScheme;
     final name = nodeDisplayName(node);
-    final kind = language.text('details.kinds.${node.kind}');
+    final kind =
+        node.kind.isEmpty ? '' : language.text('details.kinds.${node.kind}');
     final selected = widget.selected == node;
     final movable = widget.onMove != null && node != widget.root;
     final row = InkWell(
       onTap: () => widget.onSelected(node),
       child: Padding(
-        padding: EdgeInsets.only(left: (depth * 14.0).clamp(0, 84), right: 6),
+        padding: EdgeInsets.only(
+          left: (depth * 14.0).clamp(0, selection == null ? 84 : 56),
+          right: 6,
+        ),
         child: Row(
           children: [
             if (node.isGroup && node.children.isNotEmpty)

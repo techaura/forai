@@ -133,8 +133,9 @@ Future<String?> modulePassword(BuildContext context, {String? fileName}) {
             ),
             FilledButton(
               onPressed: () {
-                if (form.currentState!.validate())
+                if (form.currentState!.validate()) {
                   Navigator.pop(context, password);
+                }
               },
               child: Text(
                 language.text(export ? 'common.export' : 'common.import'),
