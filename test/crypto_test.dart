@@ -7,6 +7,19 @@ import 'package:keywallet_multios/core/vault/vault.dart';
 import 'package:keywallet_multios/core/vault/vault_node.dart';
 
 void main() {
+  test('new KWV1 writes require 12 Unicode characters', () async {
+    final vault = Vault.empty();
+    await expectLater(
+      Kwv1Crypto.encrypt(vault, 'abcdefghij🦊', revision: 1, iterations: 1000),
+      throwsA(isA<Kwv1CryptoException>()),
+    );
+    const password = 'abcdefghijk🦊';
+    final raw = await Kwv1Crypto.encrypt(
+      vault, password, revision: 1, iterations: 1000,
+    );
+    expect((await Kwv1Crypto.decrypt(raw, password)).vault.toJson(), vault.toJson());
+  });
+
   test('PBKDF2-HMAC-SHA256 matches the KWV1 reference vector', () async {
     final key = await Kwv1Crypto.deriveKeyBytes(
       password: 'test-password',

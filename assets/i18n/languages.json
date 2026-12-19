@@ -113,6 +113,7 @@
           "wrongVault": "Dies ist ein {appName}-Tresor. Verwenden Sie oben „Tresor importieren“."
         },
         "lockFile": {
+          "invalidRecipientKey": "Der öffentliche X25519-Schlüssel des Empfängers ist ungültig. Wählen Sie einen anderen Schlüssel.",
           "noEncryptionKey": "Kein X25519-Schlüssel zum Verschlüsseln gefunden. Erstellen Sie zuerst „File Lock · X25519“.",
           "encrypted": "Verschlüsselt: {path}",
           "failed": "Verschlüsselung fehlgeschlagen: {error}",
@@ -124,6 +125,7 @@
           "chooseAndEncrypt": "Quelle wählen und verschlüsseln"
         },
         "unlockFile": {
+          "invalidArchiveKey": "Der X25519-Schlüssel im Archiv ist ungültig. Fordern Sie eine neue Kopie an.",
           "noPrivateKey": "In diesem Tresor ist kein privater X25519-Schlüssel verfügbar.",
           "unlockedTo": "Entschlüsselt nach: {path}",
           "failed": "Entschlüsselung fehlgeschlagen: {error}",
@@ -424,6 +426,7 @@
           "wrongVault": "This is a {appName} vault. Use “Import vault” in the top bar."
         },
         "lockFile": {
+          "invalidRecipientKey": "The recipient’s X25519 public key is invalid. Choose another key.",
           "noEncryptionKey": "No X25519 encryption key found. Create “File Lock · X25519” first.",
           "encrypted": "Encrypted: {path}",
           "failed": "Encryption failed: {error}",
@@ -435,6 +438,7 @@
           "chooseAndEncrypt": "Choose source & encrypt"
         },
         "unlockFile": {
+          "invalidArchiveKey": "The archive contains an invalid X25519 key. Request a new copy.",
           "noPrivateKey": "No X25519 private key is available in this vault.",
           "unlockedTo": "Unlocked to: {path}",
           "failed": "Decryption failed: {error}",
@@ -735,6 +739,7 @@
           "wrongVault": "Este es un almacén de {appName}. Usa «Importar almacén» en la barra superior."
         },
         "lockFile": {
+          "invalidRecipientKey": "La clave pública X25519 del destinatario no es válida. Elige otra clave.",
           "noEncryptionKey": "No se encontró una clave X25519 de cifrado. Crea primero «File Lock · X25519».",
           "encrypted": "Cifrado: {path}",
           "failed": "Error de cifrado: {error}",
@@ -746,6 +751,7 @@
           "chooseAndEncrypt": "Elegir origen y cifrar"
         },
         "unlockFile": {
+          "invalidArchiveKey": "El archivo contiene una clave X25519 no válida. Solicita otra copia.",
           "noPrivateKey": "No hay ninguna clave privada X25519 disponible en este almacén.",
           "unlockedTo": "Descifrado en: {path}",
           "failed": "Error de descifrado: {error}",
@@ -1046,6 +1052,7 @@
           "wrongVault": "Ceci est un coffre {appName}. Utilisez « Importer le coffre » dans la barre supérieure."
         },
         "lockFile": {
+          "invalidRecipientKey": "La clé publique X25519 du destinataire est invalide. Choisissez une autre clé.",
           "noEncryptionKey": "Aucune clé de chiffrement X25519 trouvée. Créez d’abord « File Lock · X25519 ».",
           "encrypted": "Chiffré : {path}",
           "failed": "Échec du chiffrement : {error}",
@@ -1057,6 +1064,7 @@
           "chooseAndEncrypt": "Choisir la source et chiffrer"
         },
         "unlockFile": {
+          "invalidArchiveKey": "L’archive contient une clé X25519 invalide. Demandez une nouvelle copie.",
           "noPrivateKey": "Aucune clé privée X25519 n’est disponible dans ce coffre.",
           "unlockedTo": "Déchiffré vers : {path}",
           "failed": "Échec du déchiffrement : {error}",
@@ -1357,6 +1365,7 @@
           "wrongVault": "Це сховище {appName}. Використовуйте «Імпортувати сховище» у верхній панелі."
         },
         "lockFile": {
+          "invalidRecipientKey": "Недійсний відкритий ключ X25519 одержувача. Виберіть інший ключ.",
           "noEncryptionKey": "Ключ X25519 для шифрування не знайдено. Спочатку створіть «File Lock · X25519».",
           "encrypted": "Зашифровано: {path}",
           "failed": "Помилка шифрування: {error}",
@@ -1368,6 +1377,7 @@
           "chooseAndEncrypt": "Вибрати джерело й зашифрувати"
         },
         "unlockFile": {
+          "invalidArchiveKey": "Архів містить недійсний ключ X25519. Запросіть нову копію.",
           "noPrivateKey": "У цьому сховищі немає доступного приватного ключа X25519.",
           "unlockedTo": "Розшифровано до: {path}",
           "failed": "Помилка розшифрування: {error}",
@@ -1668,6 +1678,7 @@
           "wrongVault": "Questo è un vault {appName}. Usa «Importa vault» nella barra superiore."
         },
         "lockFile": {
+          "invalidRecipientKey": "La chiave pubblica X25519 del destinatario non è valida. Scegli un’altra chiave.",
           "noEncryptionKey": "Nessuna chiave X25519 di cifratura trovata. Crea prima «File Lock · X25519».",
           "encrypted": "Cifrato: {path}",
           "failed": "Cifratura non riuscita: {error}",
@@ -1679,6 +1690,7 @@
           "chooseAndEncrypt": "Scegli origine e cifra"
         },
         "unlockFile": {
+          "invalidArchiveKey": "L’archivio contiene una chiave X25519 non valida. Richiedi una nuova copia.",
           "noPrivateKey": "In questo vault non è disponibile alcuna chiave privata X25519.",
           "unlockedTo": "Decifrato in: {path}",
           "failed": "Decifratura non riuscita: {error}",

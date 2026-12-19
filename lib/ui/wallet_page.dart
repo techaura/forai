@@ -406,7 +406,11 @@ class _WalletPageState extends State<WalletPage> {
           content: Text(
             languageService.text(
               'lockFile.failed',
-              parameters: {'error': error},
+              parameters: {
+                'error': error is InvalidX25519KeyException
+                    ? languageService.text('lockFile.invalidRecipientKey')
+                    : error,
+              },
             ),
           ),
         ),
@@ -487,7 +491,11 @@ class _WalletPageState extends State<WalletPage> {
           content: Text(
             languageService.text(
               'unlockFile.failed',
-              parameters: {'error': error},
+              parameters: {
+                'error': error is InvalidX25519KeyException
+                    ? languageService.text('unlockFile.invalidArchiveKey')
+                    : error,
+              },
             ),
           ),
         ),

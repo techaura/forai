@@ -1,11 +1,19 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keywallet_multios/core/crypto/kwv1_crypto.dart';
 import 'package:keywallet_multios/core/formats/kwv2.dart';
-import 'package:keywallet_multios/core/vault/vault.dart';
 import 'package:keywallet_multios/core/vault/vault_repository.dart';
+
+// Written by 536a662 with a one-character password and one PBKDF2 iteration.
+const _legacyVault =
+    'S1dWMQEAAAADAAAAAAAAAOSlFEOdVga3kCzHV+ijztA/6OJ9Nx9i1EireMU5fheY'
+    'eXJBgL5iVs6wjHXlsQeP3B44GOSoSVZtNrJMGg4S3gt+TOhHQQ3tJnEffoHx9okd'
+    'gwamJP7fvfQeLWhmsqtku8RurunY1Ph8Q2iagCmwNP12162zZy/E9C4K9rhZlNl5'
+    '59eKFTbj2KBErxv+H2NDkMVUlT9Hdc/RDFLn/fcmAlPE9O0YFztxnjR7naBs2A1h'
+    'UYpnIVY7XEX33YBPB9E2V4dhn+BzIHt4jg==';
 
 void main() {
   const password = 'blue paper winter trumpet';
@@ -24,16 +32,11 @@ void main() {
 
   test('weak password and invalid import cannot create a vault', () async {
     await expectLater(repo.create('x'), throwsArgumentError);
-    final raw = await Kwv1Crypto.encrypt(
-      Vault.empty(),
-      'old',
-      revision: 1,
-      iterations: 1,
-    );
+    final raw = base64Decode(_legacyVault);
     raw.last ^= 1;
     await expectLater(
       repo.open(
-        password: 'old',
+        password: 'x',
         imported: raw,
         requestMigration: unexpectedPrompt,
       ),
@@ -45,12 +48,7 @@ void main() {
   test(
     'checks old credentials before migration, cancellation and write failure preserve KWV1',
     () async {
-      final raw = await Kwv1Crypto.encrypt(
-        Vault.empty(),
-        'x',
-        revision: 3,
-        iterations: 1,
-      );
+      final raw = base64Decode(_legacyVault);
       await target.writeAsBytes(raw);
       await expectLater(
         repo.open(password: 'bad', requestMigration: unexpectedPrompt),
@@ -84,12 +82,7 @@ void main() {
   );
 
   test('recovers interrupted replacement before probing for a vault', () async {
-    final raw = await Kwv1Crypto.encrypt(
-      Vault.empty(),
-      'old',
-      revision: 1,
-      iterations: 1,
-    );
+    final raw = base64Decode(_legacyVault);
     await File('${target.path}.bak').writeAsBytes(raw);
     expect(await repo.exists(), isTrue);
     expect(await repo.readRaw(), raw);
