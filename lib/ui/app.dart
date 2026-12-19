@@ -1,15 +1,18 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart'
+    show SecretBoxAuthenticationError;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import '../core/vault/revision_store.dart';
 import '../core/vault/vault_repository.dart';
 import '../services/external_ui_guard.dart';
 import '../services/file_service.dart';
 import '../services/language_service.dart';
 import '../services/settings_service.dart';
 import 'language_scope.dart';
+import 'master_password_dialog.dart';
 import 'settings_scope.dart';
 import 'unlock_page.dart';
 import 'wallet_page.dart';
@@ -18,14 +21,14 @@ import 'wallet_page.dart';
 ///
 /// Important: the stateful controller lives *below* MaterialApp. Dialogs and
 /// snackbars therefore always receive MaterialLocalizations/ScaffoldMessenger.
-class WalletWalleyApp extends StatelessWidget {
-  final GlobalKey<_WalletWalleyControllerState> _controllerKey =
-      GlobalKey<_WalletWalleyControllerState>();
+class WalletWallyApp extends StatelessWidget {
+  final GlobalKey<_WalletWallyControllerState> _controllerKey =
+      GlobalKey<_WalletWallyControllerState>();
 
   final LanguageService languageService;
   final SettingsService settingsService;
 
-  WalletWalleyApp({
+  WalletWallyApp({
     super.key,
     required this.languageService,
     required this.settingsService,
@@ -60,8 +63,8 @@ class WalletWalleyApp extends StatelessWidget {
 
           builder: (context, child) {
             return _UserActivityBoundary(
-              onActivity: () =>
-                  _controllerKey.currentState?._registerUserActivity(),
+              onActivity:
+                  () => _controllerKey.currentState?._registerUserActivity(),
               child: SettingsScope(
                 service: settingsService,
                 child: LanguageScope(
@@ -72,7 +75,7 @@ class WalletWalleyApp extends StatelessWidget {
             );
           },
 
-          home: _WalletWalleyController(
+          home: _WalletWallyController(
             key: _controllerKey,
             settingsService: settingsService,
           ),
@@ -113,10 +116,7 @@ class _UserActivityBoundary extends StatelessWidget {
   final VoidCallback onActivity;
   final Widget child;
 
-  const _UserActivityBoundary({
-    required this.onActivity,
-    required this.child,
-  });
+  const _UserActivityBoundary({required this.onActivity, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -137,20 +137,16 @@ class _UserActivityBoundary extends StatelessWidget {
   }
 }
 
-class _WalletWalleyController extends StatefulWidget {
+class _WalletWallyController extends StatefulWidget {
   final SettingsService settingsService;
 
-  const _WalletWalleyController({
-    super.key,
-    required this.settingsService,
-  });
+  const _WalletWallyController({super.key, required this.settingsService});
 
   @override
-  State<_WalletWalleyController> createState() =>
-      _WalletWalleyControllerState();
+  State<_WalletWallyController> createState() => _WalletWallyControllerState();
 }
 
-class _WalletWalleyControllerState extends State<_WalletWalleyController> {
+class _WalletWallyControllerState extends State<_WalletWallyController> {
   final VaultRepository _repository = VaultRepository();
 
   Timer? _autoLockTimer;
@@ -162,7 +158,6 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
   bool _busy = false;
   bool _hasVault = false;
   String? _error;
-  String? _sessionPassword;
   OpenedVault? _opened;
 
   @override
@@ -179,7 +174,7 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
   }
 
   @override
-  void didUpdateWidget(covariant _WalletWalleyController oldWidget) {
+  void didUpdateWidget(covariant _WalletWallyController oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.settingsService, widget.settingsService)) {
       oldWidget.settingsService.removeListener(_handleSettingsChanged);
@@ -194,6 +189,7 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
     widget.settingsService.removeListener(_handleSettingsChanged);
     ExternalUiGuard.removeListener(_handleExternalUiActivityChanged);
     _appLifecycleListener.dispose();
+    _opened?.key.destroy();
     super.dispose();
   }
 
@@ -274,16 +270,15 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = error.toString();
+        _error = _friendlyError(error);
+        _hasVault = true;
         _loading = false;
       });
     }
   }
 
-  Future<void> _run(
-    Future<OpenedVault> Function() action, {
-    String? sessionPassword,
-  }) async {
+  Future<void> _run(Future<OpenedVault?> Function() action) async {
+    if (_busy) return;
     final operationGeneration = _sessionGeneration;
 
     setState(() {
@@ -292,13 +287,18 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
     });
     try {
       final opened = await action();
-      if (!mounted || operationGeneration != _sessionGeneration) return;
+      if (opened == null) return;
+      if (!mounted || operationGeneration != _sessionGeneration) {
+        opened.key.destroy();
+        if (mounted) await _probe();
+        return;
+      }
 
       _sessionGeneration++;
+      _opened?.key.destroy();
       setState(() {
         _opened = opened;
         _hasVault = true;
-        if (sessionPassword != null) _sessionPassword = sessionPassword;
       });
       _restartAutoLockTimer();
     } catch (error) {
@@ -316,7 +316,12 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
     final languageService = LanguageScope.of(context);
     final text = error.toString();
 
-    if (text.contains('Wrong password')) {
+    if (error is RevisionStoreException) {
+      return languageService.text('vault.historyError');
+    }
+    if (error is SecretBoxAuthenticationError ||
+        error is FormatException ||
+        text.contains('Wrong password')) {
       return languageService.text('vault.wrongPasswordOrDamaged');
     }
     if (text.contains('Master password must not be empty')) {
@@ -332,12 +337,98 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
     return text;
   }
 
-  Future<void> _unlock(String password) {
-    return _run(() => _repository.unlock(password), sessionPassword: password);
+  Future<bool> _confirmVault(
+    VaultReview reason,
+    int incoming,
+    int? previous,
+  ) async {
+    final language = LanguageScope.of(context);
+    final restore =
+        reason == VaultReview.rollback || reason == VaultReview.conflict;
+    return await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder:
+              (context) => AlertDialog(
+                scrollable: true,
+                title: Text(
+                  language.text(restore ? 'vault.restore' : 'vault.review'),
+                ),
+                content: Text(
+                  language.text(
+                    'vault.${reason.name}',
+                    parameters: {
+                      'incoming': incoming,
+                      'previous': previous,
+                      'next': previous == null ? null : previous + 1,
+                    },
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    autofocus: true,
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(language.text('common.cancel')),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(
+                      language.text(
+                        restore ? 'vault.restore' : 'vault.acceptCopy',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+        ) ??
+        false;
+  }
+
+  Future<void> _unlock(String password, {Uint8List? imported}) {
+    final generation = _sessionGeneration;
+    return _run(
+      () => _repository.open(
+        password: password,
+        imported: imported,
+        confirm: (reason, incoming, previous) async {
+          if (!mounted || generation != _sessionGeneration) return false;
+          final accepted = await _confirmVault(reason, incoming, previous);
+          return mounted && generation == _sessionGeneration && accepted;
+        },
+        requestMigration: () async {
+          if (!mounted || generation != _sessionGeneration) return null;
+          final change = await showMasterPasswordDialog(
+            context,
+            migration: true,
+          );
+          if (!mounted || generation != _sessionGeneration) return null;
+          return change?.password;
+        },
+      ),
+    );
   }
 
   Future<void> _create(String password) {
-    return _run(() => _repository.create(password), sessionPassword: password);
+    return _run(() => _repository.create(password));
+  }
+
+  Future<void> _changePassword() async {
+    final opened = _opened;
+    if (opened == null || _busy) return;
+    final change = await showMasterPasswordDialog(context, migration: false);
+    if (!mounted || change == null || !identical(opened, _opened)) return;
+    await _run(
+      () => _repository.changePassword(opened, change.current, change.password),
+    );
+    if (mounted && _opened != null && !identical(opened, _opened)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            LanguageScope.of(context).text('vault.passwordChanged'),
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _import(String password) async {
@@ -353,18 +444,18 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
     final picked = await FileService.pickVault(
       dialogTitle: languageService.text('fileDialogs.importVault'),
     );
-    if (picked == null) return;
-    await _run(
-      () => _repository.importPortable(picked.bytes, password),
-      sessionPassword: password,
-    );
+    if (picked == null || !mounted) return;
+    await _unlock(password, imported: picked.bytes);
   }
 
   Future<void> _export() async {
     final languageService = LanguageScope.of(context);
 
     try {
-      final Uint8List raw = await _repository.readRaw();
+      final opened = _opened;
+      if (opened == null) return;
+      final Uint8List raw = await _repository.readRaw(opened: opened);
+      if (!mounted || !identical(opened, _opened)) return;
       await FileService.saveVault(
         raw,
         dialogTitle: languageService.text('fileDialogs.exportVault'),
@@ -380,7 +471,7 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
           content: Text(
             languageService.text(
               'vault.exportFailed',
-              parameters: {'error': error},
+              parameters: {'error': _friendlyError(error)},
             ),
           ),
         ),
@@ -408,12 +499,8 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
       ),
       message: languageService.text('vault.importReplaceWarning'),
     );
-    if (password == null || password.isEmpty) return;
-
-    await _run(
-      () => _repository.importPortable(picked.bytes, password),
-      sessionPassword: password,
-    );
+    if (!mounted || password == null || password.isEmpty) return;
+    await _unlock(password, imported: picked.bytes);
   }
 
   Future<String?> _askPassword({
@@ -489,17 +576,21 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
 
   Future<void> _persistOpenedVault() async {
     final opened = _opened;
-    final password = _sessionPassword;
-    if (opened == null || password == null) {
+    if (opened == null) {
       throw StateError('Vault is not unlocked');
     }
 
     final sessionGeneration = _sessionGeneration;
-    final saved = await _repository.save(
-      vault: opened.vault,
-      password: password,
-      previousRevision: opened.revision,
-    );
+    final OpenedVault saved;
+    try {
+      saved = await _repository.save(opened);
+    } on RevisionStoreException {
+      if (!mounted || !identical(_opened, opened)) return;
+      final message = LanguageScope.of(context).text('vault.historyError');
+      await _lock();
+      if (mounted) setState(() => _error = message);
+      return;
+    }
     if (!mounted ||
         sessionGeneration != _sessionGeneration ||
         !identical(_opened, opened)) {
@@ -516,14 +607,15 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
     _cancelAutoLockTimer();
     _sessionGeneration++;
 
-    if (_opened == null && _sessionPassword == null) return;
-
-    Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).popUntil((route) => route.isFirst);
     if (!mounted) return;
 
     setState(() {
+      _opened?.key.destroy();
       _opened = null;
-      _sessionPassword = null;
       _error = null;
     });
   }
@@ -536,6 +628,7 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
 
     if (_opened == null) {
       return UnlockPage(
+        key: ValueKey(_sessionGeneration),
         hasVault: _hasVault,
         busy: _busy,
         error: _error,
@@ -545,15 +638,23 @@ class _WalletWalleyControllerState extends State<_WalletWalleyController> {
       );
     }
 
-    return WalletPage(
-      vault: _opened!.vault,
-      revision: _opened!.revision,
-      iterations: _opened!.iterations,
-      onLock: _lock,
-      onExportVault: _export,
-      onImportVault: _importFromWorkspace,
-      onImportPickedVault: _importPickedVault,
-      onPersist: _persistOpenedVault,
+    return Stack(
+      children: [
+        WalletPage(
+          vault: _opened!.vault,
+          revision: _opened!.revision,
+          onChangePassword: _changePassword,
+          onLock: _lock,
+          onExportVault: _export,
+          onImportVault: _importFromWorkspace,
+          onImportPickedVault: _importPickedVault,
+          onPersist: _persistOpenedVault,
+        ),
+        if (_busy) ...[
+          const ModalBarrier(dismissible: false, color: Colors.black38),
+          const Center(child: CircularProgressIndicator()),
+        ],
+      ],
     );
   }
 }

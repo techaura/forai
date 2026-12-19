@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "product": {
-    "name": "WalletWalley"
+    "name": "WalletWally"
   },
   "defaultLanguage": "ua",
   "fallbackLanguage": "en",
@@ -67,6 +67,23 @@
           "importVault": ".kwvault importieren"
         },
         "vault": {
+          "review": "Tresor prüfen",
+          "acceptCopy": "Kopie übernehmen",
+          "restore": "Kopie wiederherstellen",
+          "unverified": "Für diesen Tresor fehlt der lokale Verlauf. Ist Revision {incoming} die aktuelle Kopie? Mit der Bestätigung wird sie zum lokalen Vergleichsstand.",
+          "replacement": "Diese Datei gehört zu einem anderen Tresor oder hat keine Kennung. Den lokalen Tresor durch Revision {incoming} ersetzen?",
+          "rollback": "Diese Kopie hat Revision {incoming}. Zuletzt wurde Revision {previous} akzeptiert. Eine Wiederherstellung ersetzt den lokalen Tresor durch Revision {next} mit dem Passwort dieser Kopie.",
+          "conflict": "Revision {incoming} hat einen anderen Inhalt als die gespeicherte Version. Diese Kopie mit ihrem Passwort als Revision {next} wiederherstellen und den lokalen Tresor ersetzen?",
+          "historyError": "Der lokale Tresor oder sein geschützter Verlauf ist nicht verfügbar oder wurde geändert. Prüfen Sie den Systemschlüsselspeicher und öffnen Sie den Tresor erneut.",
+          "upgrade": "Auf KWV2 umstellen",
+          "upgradeNotice": "Zum Öffnen wird eine App mit KWV2-Unterstützung benötigt. Ältere KWV1-Apps können die neue Datei nicht lesen. Wählen Sie ein neues Passwort für Argon2id. Alte Sicherungen behalten ihr bisheriges Passwort.",
+          "changePassword": "Master-Passwort ändern",
+          "currentPassword": "Aktuelles Passwort",
+          "newPassword": "Neues Master-Passwort",
+          "confirmPassword": "Passwort bestätigen",
+          "passwordChanged": "Master-Passwort geändert. Frühere Sicherungen behalten das alte Passwort.",
+          "passwordRule": "Mindestens 15 Zeichen ohne Leerzeichen am Rand. Vermeiden Sie wiederholte Muster.",
+          "passwordMismatch": "Die Passwörter stimmen nicht überein.",
           "wrongPasswordOrDamaged": "Falsches Passwort oder beschädigter Tresor.",
           "passwordBeforeImport": "Geben Sie zuerst das Passwort der .kwvault-Datei ein.",
           "exported": "Verschlüsselter Tresor exportiert",
@@ -76,11 +93,11 @@
           "importPassword": "Master-Passwort des importierten Tresors",
           "notUnlocked": "Tresor ist nicht entsperrt",
           "masterPasswordEmpty": "Master-Passwort darf nicht leer sein.",
-          "localVaultMissing": "Der lokale WalletWalley-Tresor ist nicht vorhanden."
+          "localVaultMissing": "Der lokale WalletWally-Tresor ist nicht vorhanden."
         },
         "wallet": {
           "operationFailed": "Vorgang fehlgeschlagen: {error}",
-          "revision": "KWV1 · Rev. {revision}",
+          "revision": "KWV2 · Rev. {revision}",
           "importVault": "Tresor importieren",
           "exportVault": "Tresor exportieren",
           "importEncryptedVaultTooltip": "Verschlüsselten Tresor importieren",
@@ -104,6 +121,7 @@
           "wrongVault": "Dies ist ein {appName}-Tresor. Verwenden Sie oben „Tresor importieren“."
         },
         "lockFile": {
+          "invalidRecipientKey": "Der öffentliche X25519-Schlüssel des Empfängers ist ungültig. Wählen Sie einen anderen Schlüssel.",
           "noEncryptionKey": "Kein X25519-Schlüssel zum Verschlüsseln gefunden. Erstellen Sie zuerst „File Lock · X25519“.",
           "encrypted": "Verschlüsselt: {path}",
           "failed": "Verschlüsselung fehlgeschlagen: {error}",
@@ -115,6 +133,7 @@
           "chooseAndEncrypt": "Quelle wählen und verschlüsseln"
         },
         "unlockFile": {
+          "invalidArchiveKey": "Der X25519-Schlüssel im Archiv ist ungültig. Fordern Sie eine neue Kopie an.",
           "noPrivateKey": "In diesem Tresor ist kein privater X25519-Schlüssel verfügbar.",
           "unlockedTo": "Entschlüsselt nach: {path}",
           "failed": "Entschlüsselung fehlgeschlagen: {error}",
@@ -369,6 +388,23 @@
           "importVault": "Import .kwvault"
         },
         "vault": {
+          "review": "Check vault copy",
+          "acceptCopy": "Accept copy",
+          "restore": "Restore copy",
+          "unverified": "No local history is available. Is revision {incoming} the latest copy? Accepting it sets the reference for future checks on this device.",
+          "replacement": "This file belongs to another vault or has no vault ID. Replace your local vault with revision {incoming}?",
+          "rollback": "This copy is revision {incoming}. The last accepted revision was {previous}. Restoring will replace the local vault with revision {next} using this copy’s password.",
+          "conflict": "Revision {incoming} differs from the accepted copy with the same number. Replace the local vault with this copy as revision {next} using its password?",
+          "historyError": "The local vault or its protected history changed or is unavailable. Check the system key store and reopen the vault.",
+          "upgrade": "Upgrade to KWV2",
+          "upgradeNotice": "Only apps with KWV2 support can open the upgraded vault. Older KWV1 apps cannot read it. Choose a new password for Argon2id. Existing backups keep their old password.",
+          "changePassword": "Change master password",
+          "currentPassword": "Current password",
+          "newPassword": "New master password",
+          "confirmPassword": "Confirm password",
+          "passwordChanged": "Master password changed. Existing backups keep their old password.",
+          "passwordRule": "Use at least 15 characters, excluding leading and trailing spaces. Avoid repeating patterns.",
+          "passwordMismatch": "Passwords do not match.",
           "wrongPasswordOrDamaged": "Wrong password or damaged vault.",
           "passwordBeforeImport": "Enter the password of the .kwvault first.",
           "exported": "Encrypted vault exported",
@@ -378,11 +414,11 @@
           "importPassword": "Master password of imported vault",
           "notUnlocked": "Vault is not unlocked",
           "masterPasswordEmpty": "Master password must not be empty.",
-          "localVaultMissing": "The local WalletWalley vault does not exist."
+          "localVaultMissing": "The local WalletWally vault does not exist."
         },
         "wallet": {
           "operationFailed": "Operation failed: {error}",
-          "revision": "KWV1 · rev {revision}",
+          "revision": "KWV2 · rev {revision}",
           "importVault": "Import vault",
           "exportVault": "Export vault",
           "importEncryptedVaultTooltip": "Import encrypted vault",
@@ -406,6 +442,7 @@
           "wrongVault": "This is a {appName} vault. Use “Import vault” in the top bar."
         },
         "lockFile": {
+          "invalidRecipientKey": "The recipient’s X25519 public key is invalid. Choose another key.",
           "noEncryptionKey": "No X25519 encryption key found. Create “File Lock · X25519” first.",
           "encrypted": "Encrypted: {path}",
           "failed": "Encryption failed: {error}",
@@ -417,6 +454,7 @@
           "chooseAndEncrypt": "Choose source & encrypt"
         },
         "unlockFile": {
+          "invalidArchiveKey": "The archive contains an invalid X25519 key. Request a new copy.",
           "noPrivateKey": "No X25519 private key is available in this vault.",
           "unlockedTo": "Unlocked to: {path}",
           "failed": "Decryption failed: {error}",
@@ -671,6 +709,23 @@
           "importVault": "Importar .kwvault"
         },
         "vault": {
+          "review": "Verificar copia",
+          "acceptCopy": "Usar copia",
+          "restore": "Restaurar copia",
+          "unverified": "No hay historial local. ¿Es la revisión {incoming} la más reciente? Si la aceptas, se usará como referencia en este dispositivo.",
+          "replacement": "Este archivo pertenece a otro almacén o no tiene identificador. ¿Reemplazar el almacén local por la revisión {incoming}?",
+          "rollback": "Esta copia tiene la revisión {incoming}. La última aceptada fue la {previous}. La restauración reemplazará el almacén local con la revisión {next} y la contraseña de esta copia.",
+          "conflict": "La revisión {incoming} difiere de la copia aceptada con el mismo número. ¿Reemplazar el almacén local por esta copia como revisión {next} con su contraseña?",
+          "historyError": "El almacén local o su historial protegido cambió o no está disponible. Comprueba el almacén de claves del sistema y vuelve a abrir el almacén.",
+          "upgrade": "Actualizar a KWV2",
+          "upgradeNotice": "El almacén actualizado requiere una aplicación compatible con KWV2. Las versiones anteriores de KWV1 no podrán abrirlo. Elige una contraseña nueva para Argon2id. Las copias anteriores conservan la contraseña antigua.",
+          "changePassword": "Cambiar contraseña maestra",
+          "currentPassword": "Contraseña actual",
+          "newPassword": "Nueva contraseña maestra",
+          "confirmPassword": "Confirmar contraseña",
+          "passwordChanged": "Contraseña maestra actualizada. Las copias anteriores conservan la contraseña antigua.",
+          "passwordRule": "Usa al menos 15 caracteres sin contar los espacios iniciales y finales. Evita patrones repetidos.",
+          "passwordMismatch": "Las contraseñas no coinciden.",
           "wrongPasswordOrDamaged": "Contraseña incorrecta o almacén dañado.",
           "passwordBeforeImport": "Introduce primero la contraseña del .kwvault.",
           "exported": "Almacén cifrado exportado",
@@ -680,11 +735,11 @@
           "importPassword": "Contraseña maestra del almacén importado",
           "notUnlocked": "El almacén no está desbloqueado",
           "masterPasswordEmpty": "La contraseña maestra no puede estar vacía.",
-          "localVaultMissing": "El almacén local de WalletWalley no existe."
+          "localVaultMissing": "El almacén local de WalletWally no existe."
         },
         "wallet": {
           "operationFailed": "La operación falló: {error}",
-          "revision": "KWV1 · rev. {revision}",
+          "revision": "KWV2 · rev. {revision}",
           "importVault": "Importar almacén",
           "exportVault": "Exportar almacén",
           "importEncryptedVaultTooltip": "Importar almacén cifrado",
@@ -708,6 +763,7 @@
           "wrongVault": "Este es un almacén de {appName}. Usa «Importar almacén» en la barra superior."
         },
         "lockFile": {
+          "invalidRecipientKey": "La clave pública X25519 del destinatario no es válida. Elige otra clave.",
           "noEncryptionKey": "No se encontró una clave X25519 de cifrado. Crea primero «File Lock · X25519».",
           "encrypted": "Cifrado: {path}",
           "failed": "Error de cifrado: {error}",
@@ -719,6 +775,7 @@
           "chooseAndEncrypt": "Elegir origen y cifrar"
         },
         "unlockFile": {
+          "invalidArchiveKey": "El archivo contiene una clave X25519 no válida. Solicita otra copia.",
           "noPrivateKey": "No hay ninguna clave privada X25519 disponible en este almacén.",
           "unlockedTo": "Descifrado en: {path}",
           "failed": "Error de descifrado: {error}",
@@ -973,6 +1030,23 @@
           "importVault": "Importer .kwvault"
         },
         "vault": {
+          "review": "Vérifier la copie",
+          "acceptCopy": "Accepter la copie",
+          "restore": "Restaurer la copie",
+          "unverified": "Aucun historique local disponible. La révision {incoming} est-elle la plus récente ? Elle servira de référence sur cet appareil si vous l’acceptez.",
+          "replacement": "Ce fichier appartient à un autre coffre ou ne possède pas d’identifiant. Remplacer le coffre local par la révision {incoming} ?",
+          "rollback": "Cette copie porte le numéro {incoming}. La dernière révision acceptée était {previous}. La restauration remplacera le coffre local par la révision {next} avec le mot de passe de cette copie.",
+          "conflict": "La révision {incoming} diffère de la copie acceptée portant ce numéro. Remplacer le coffre local par cette copie avec son mot de passe et le numéro {next} ?",
+          "historyError": "Le coffre local ou son historique protégé a changé ou est indisponible. Vérifiez le trousseau du système et rouvrez le coffre.",
+          "upgrade": "Passer à KWV2",
+          "upgradeNotice": "Le coffre mis à jour nécessite une application compatible KWV2. Les anciennes versions KWV1 ne pourront plus l’ouvrir. Choisissez un nouveau mot de passe pour Argon2id. Les sauvegardes existantes gardent l’ancien mot de passe.",
+          "changePassword": "Changer le mot de passe maître",
+          "currentPassword": "Mot de passe actuel",
+          "newPassword": "Nouveau mot de passe maître",
+          "confirmPassword": "Confirmer le mot de passe",
+          "passwordChanged": "Mot de passe maître modifié. Les sauvegardes existantes gardent l’ancien mot de passe.",
+          "passwordRule": "Au moins 15 caractères, hors espaces au début et à la fin. Évitez les suites répétitives.",
+          "passwordMismatch": "Les mots de passe ne correspondent pas.",
           "wrongPasswordOrDamaged": "Mot de passe incorrect ou coffre endommagé.",
           "passwordBeforeImport": "Saisissez d’abord le mot de passe du .kwvault.",
           "exported": "Coffre chiffré exporté",
@@ -982,11 +1056,11 @@
           "importPassword": "Mot de passe maître du coffre importé",
           "notUnlocked": "Le coffre n’est pas déverrouillé",
           "masterPasswordEmpty": "Le mot de passe maître ne doit pas être vide.",
-          "localVaultMissing": "Le coffre local WalletWalley n’existe pas."
+          "localVaultMissing": "Le coffre local WalletWally n’existe pas."
         },
         "wallet": {
           "operationFailed": "Échec de l’opération : {error}",
-          "revision": "KWV1 · rév. {revision}",
+          "revision": "KWV2 · rév. {revision}",
           "importVault": "Importer le coffre",
           "exportVault": "Exporter le coffre",
           "importEncryptedVaultTooltip": "Importer un coffre chiffré",
@@ -1010,6 +1084,7 @@
           "wrongVault": "Ceci est un coffre {appName}. Utilisez « Importer le coffre » dans la barre supérieure."
         },
         "lockFile": {
+          "invalidRecipientKey": "La clé publique X25519 du destinataire est invalide. Choisissez une autre clé.",
           "noEncryptionKey": "Aucune clé de chiffrement X25519 trouvée. Créez d’abord « File Lock · X25519 ».",
           "encrypted": "Chiffré : {path}",
           "failed": "Échec du chiffrement : {error}",
@@ -1021,6 +1096,7 @@
           "chooseAndEncrypt": "Choisir la source et chiffrer"
         },
         "unlockFile": {
+          "invalidArchiveKey": "L’archive contient une clé X25519 invalide. Demandez une nouvelle copie.",
           "noPrivateKey": "Aucune clé privée X25519 n’est disponible dans ce coffre.",
           "unlockedTo": "Déchiffré vers : {path}",
           "failed": "Échec du déchiffrement : {error}",
@@ -1275,6 +1351,23 @@
           "importVault": "Імпортувати .kwvault"
         },
         "vault": {
+          "review": "Перевірка копії",
+          "acceptCopy": "Прийняти копію",
+          "restore": "Відновити копію",
+          "unverified": "Локальної історії немає. Ревізія {incoming} є найновішою? Після підтвердження вона стане основою для перевірок на цьому пристрої.",
+          "replacement": "Файл належить іншому сховищу або не має ідентифікатора. Замінити локальне сховище ревізією {incoming}?",
+          "rollback": "Це ревізія {incoming}. Остання прийнята ревізія — {previous}. Відновлення замінить локальне сховище ревізією {next} з паролем цієї копії.",
+          "conflict": "Ревізія {incoming} відрізняється від прийнятої копії з тим самим номером. Замінити локальне сховище цією копією як ревізією {next} з її паролем?",
+          "historyError": "Локальне сховище або його захищена історія змінилися чи недоступні. Перевірте системне сховище ключів і відкрийте гаманець знову.",
+          "upgrade": "Перейти на KWV2",
+          "upgradeNotice": "Оновлене сховище можна відкрити лише в застосунках із підтримкою KWV2. Старі версії з KWV1 його не прочитають. Виберіть новий пароль для Argon2id. Попередні резервні копії зберігають старий пароль.",
+          "changePassword": "Змінити майстер-пароль",
+          "currentPassword": "Поточний пароль",
+          "newPassword": "Новий майстер-пароль",
+          "confirmPassword": "Підтвердьте пароль",
+          "passwordChanged": "Майстер-пароль змінено. Попередні резервні копії зберігають старий пароль.",
+          "passwordRule": "Щонайменше 15 символів без урахування пробілів на початку й у кінці. Уникайте повторюваних послідовностей.",
+          "passwordMismatch": "Паролі не збігаються.",
           "wrongPasswordOrDamaged": "Неправильний пароль або пошкоджене сховище.",
           "passwordBeforeImport": "Спочатку введіть пароль від .kwvault.",
           "exported": "Зашифроване сховище експортовано",
@@ -1284,11 +1377,11 @@
           "importPassword": "Головний пароль імпортованого сховища",
           "notUnlocked": "Сховище не розблоковано",
           "masterPasswordEmpty": "Головний пароль не може бути порожнім.",
-          "localVaultMissing": "Локальне сховище WalletWalley не існує."
+          "localVaultMissing": "Локальне сховище WalletWally не існує."
         },
         "wallet": {
           "operationFailed": "Операцію не виконано: {error}",
-          "revision": "KWV1 · рев. {revision}",
+          "revision": "KWV2 · рев. {revision}",
           "importVault": "Імпортувати сховище",
           "exportVault": "Експортувати сховище",
           "importEncryptedVaultTooltip": "Імпортувати зашифроване сховище",
@@ -1312,6 +1405,7 @@
           "wrongVault": "Це сховище {appName}. Використовуйте «Імпортувати сховище» у верхній панелі."
         },
         "lockFile": {
+          "invalidRecipientKey": "Недійсний відкритий ключ X25519 одержувача. Виберіть інший ключ.",
           "noEncryptionKey": "Ключ X25519 для шифрування не знайдено. Спочатку створіть «File Lock · X25519».",
           "encrypted": "Зашифровано: {path}",
           "failed": "Помилка шифрування: {error}",
@@ -1323,6 +1417,7 @@
           "chooseAndEncrypt": "Вибрати джерело й зашифрувати"
         },
         "unlockFile": {
+          "invalidArchiveKey": "Архів містить недійсний ключ X25519. Запросіть нову копію.",
           "noPrivateKey": "У цьому сховищі немає доступного приватного ключа X25519.",
           "unlockedTo": "Розшифровано до: {path}",
           "failed": "Помилка розшифрування: {error}",
@@ -1577,6 +1672,23 @@
           "importVault": "Importa .kwvault"
         },
         "vault": {
+          "review": "Verifica copia",
+          "acceptCopy": "Accetta copia",
+          "restore": "Ripristina copia",
+          "unverified": "Cronologia locale assente. La revisione {incoming} è la più recente? Se la accetti, sarà il riferimento per i controlli su questo dispositivo.",
+          "replacement": "Il file appartiene a un altro vault o non ha un identificativo. Sostituire il vault locale con la revisione {incoming}?",
+          "rollback": "Questa copia è la revisione {incoming}. L’ultima accettata era la {previous}. Il ripristino sostituirà il vault locale con la revisione {next} usando la password di questa copia.",
+          "conflict": "La revisione {incoming} è diversa dalla copia accettata con lo stesso numero. Sostituire il vault locale con questa copia come revisione {next} usando la sua password?",
+          "historyError": "Il vault locale o la cronologia protetta sono cambiati o non sono disponibili. Controlla il portachiavi di sistema e riapri il vault.",
+          "upgrade": "Passa a KWV2",
+          "upgradeNotice": "Per aprire la cassaforte aggiornata serve un’app compatibile con KWV2. Le versioni precedenti con KWV1 non potranno leggerla. Scegli una nuova password per Argon2id. I backup esistenti conservano la vecchia password.",
+          "changePassword": "Cambia password principale",
+          "currentPassword": "Password attuale",
+          "newPassword": "Nuova password principale",
+          "confirmPassword": "Conferma password",
+          "passwordChanged": "Password principale modificata. I backup esistenti conservano la vecchia password.",
+          "passwordRule": "Usa almeno 15 caratteri esclusi gli spazi iniziali e finali. Evita sequenze ripetute.",
+          "passwordMismatch": "Le password non coincidono.",
           "wrongPasswordOrDamaged": "Password errata o vault danneggiato.",
           "passwordBeforeImport": "Inserisci prima la password del .kwvault.",
           "exported": "Vault cifrato esportato",
@@ -1586,11 +1698,11 @@
           "importPassword": "Password principale del vault importato",
           "notUnlocked": "Il vault non è sbloccato",
           "masterPasswordEmpty": "La password principale non può essere vuota.",
-          "localVaultMissing": "Il vault locale WalletWalley non esiste."
+          "localVaultMissing": "Il vault locale WalletWally non esiste."
         },
         "wallet": {
           "operationFailed": "Operazione non riuscita: {error}",
-          "revision": "KWV1 · rev. {revision}",
+          "revision": "KWV2 · rev. {revision}",
           "importVault": "Importa vault",
           "exportVault": "Esporta vault",
           "importEncryptedVaultTooltip": "Importa vault cifrato",
@@ -1614,6 +1726,7 @@
           "wrongVault": "Questo è un vault {appName}. Usa «Importa vault» nella barra superiore."
         },
         "lockFile": {
+          "invalidRecipientKey": "La chiave pubblica X25519 del destinatario non è valida. Scegli un’altra chiave.",
           "noEncryptionKey": "Nessuna chiave X25519 di cifratura trovata. Crea prima «File Lock · X25519».",
           "encrypted": "Cifrato: {path}",
           "failed": "Cifratura non riuscita: {error}",
@@ -1625,6 +1738,7 @@
           "chooseAndEncrypt": "Scegli origine e cifra"
         },
         "unlockFile": {
+          "invalidArchiveKey": "L’archivio contiene una chiave X25519 non valida. Richiedi una nuova copia.",
           "noPrivateKey": "In questo vault non è disponibile alcuna chiave privata X25519.",
           "unlockedTo": "Decifrato in: {path}",
           "failed": "Decifratura non riuscita: {error}",

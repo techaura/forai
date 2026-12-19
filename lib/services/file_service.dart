@@ -59,7 +59,7 @@ class FileService {
   }) {
     final now = DateTime.now();
     String two(int value) => value.toString().padLeft(2, '0');
-    final fileName = 'WalletWalley-'
+    final fileName = 'WalletWally-'
         '${now.year}${two(now.month)}${two(now.day)}-'
         '${two(now.hour)}${two(now.minute)}${two(now.second)}.kwvault';
 

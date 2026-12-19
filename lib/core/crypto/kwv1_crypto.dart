@@ -23,6 +23,7 @@ class DecryptedKwv1 {
 }
 
 class Kwv1Crypto {
+  static const minPasswordLength = 12;
   static const int currentIterations = 600000;
   static const int maxSupportedIterations = 5000000;
 
@@ -105,6 +106,12 @@ class Kwv1Crypto {
     Uint8List? salt,
     Uint8List? nonce,
   }) async {
+    // Older KWV1 files may have shorter passwords. Only restrict new writes.
+    if (password.trim().runes.length < minPasswordLength) {
+      throw const Kwv1CryptoException(
+        'New KWV1 passwords must contain at least 12 characters',
+      );
+    }
     vault.validate();
     if (iterations <= 0 || iterations > maxSupportedIterations) {
       throw Kwv1CryptoException('Unsupported PBKDF2 iteration count: $iterations');

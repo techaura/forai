@@ -57,7 +57,7 @@ class LanguageService extends ChangeNotifier {
       throw const FormatException('Missing product section');
     }
 
-    productName = product['name']?.toString() ?? 'WalletWalley';
+    productName = product['name']?.toString() ?? 'WalletWally';
 
     defaultLanguage = json['defaultLanguage']?.toString() ?? 'ua';
     fallbackLanguage = json['fallbackLanguage']?.toString() ?? 'en';

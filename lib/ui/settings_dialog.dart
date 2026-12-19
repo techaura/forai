@@ -6,15 +6,20 @@ import 'language_dropdown.dart';
 import 'language_scope.dart';
 import 'settings_scope.dart';
 
-Future<void> showSettingsDialog(BuildContext context) {
+Future<void> showSettingsDialog(
+  BuildContext context, {
+  Future<void> Function()? onChangePassword,
+}) {
   return showDialog<void>(
     context: context,
-    builder: (dialogContext) => const _SettingsDialog(),
+    builder: (dialogContext) => _SettingsDialog(onChangePassword),
   );
 }
 
 class _SettingsDialog extends StatelessWidget {
-  const _SettingsDialog();
+  final Future<void> Function()? onChangePassword;
+
+  const _SettingsDialog(this.onChangePassword);
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +36,17 @@ class _SettingsDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const LanguageDropdown(),
+              const SizedBox(height: 12),
+              Text('${languageService.productName} 1.0'),
+              if (onChangePassword != null)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onChangePassword!();
+                  },
+                  icon: const Icon(Icons.password),
+                  label: Text(languageService.text('vault.changePassword')),
+                ),
               const SizedBox(height: 24),
               Text(
                 languageService.text('settings.clipboard'),

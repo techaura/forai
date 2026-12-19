@@ -4,6 +4,13 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart' as crypt;
 
+class InvalidX25519KeyException implements Exception {
+  const InvalidX25519KeyException();
+
+  @override
+  String toString() => 'Invalid X25519 public key';
+}
+
 /// KWVLOCK v1 envelope.
 ///
 /// Method 1:
@@ -63,6 +70,35 @@ class KwvLockCrypto {
         _ => 'Unknown method $method',
       };
 
+  static Future<crypt.SecretKey> _deriveContentKey({
+    required crypt.SimpleKeyPair keyPair,
+    required crypt.SimplePublicKey remotePublicKey,
+    required List<int> salt,
+  }) async {
+    final shared = await _x25519.sharedSecretKey(
+      keyPair: keyPair,
+      remotePublicKey: remotePublicKey,
+    );
+    try {
+      // RFC 7748 §6.1: check the complete X25519 output before HKDF.
+      final bytes = await shared.extractBytes();
+      var combined = 0;
+      for (final byte in bytes) {
+        combined |= byte;
+      }
+      if (bytes.length != 32 || combined == 0) {
+        throw const InvalidX25519KeyException();
+      }
+      return await _hkdf.deriveKey(
+        secretKey: shared,
+        nonce: salt,
+        info: _hkdfInfo,
+      );
+    } finally {
+      shared.destroy();
+    }
+  }
+
   static Future<Uint8List> encrypt({
     required List<int> payload,
     required List<int> recipientPublicKey,
@@ -77,18 +113,14 @@ class KwvLockCrypto {
     );
     final ephemeralPair = await _x25519.newKeyPair();
     final ephemeralPublic = await ephemeralPair.extractPublicKey();
-    final shared = await _x25519.sharedSecretKey(
+    final salt = _randomBytes(16);
+    final contentKey = await _deriveContentKey(
       keyPair: ephemeralPair,
       remotePublicKey: recipientPublic,
+      salt: salt,
     );
 
-    final salt = _randomBytes(16);
     final nonce = Uint8List.fromList(_aes.newNonce());
-    final contentKey = await _hkdf.deriveKey(
-      secretKey: shared,
-      nonce: salt,
-      info: _hkdfInfo,
-    );
     final recipient = await recipientId(recipientPublicKey);
 
     final header = Uint8List(headerLength);
@@ -142,14 +174,10 @@ class KwvLockCrypto {
     );
     final salt = bytes.sublist(56, 72);
     final nonce = bytes.sublist(72, 84);
-    final shared = await _x25519.sharedSecretKey(
+    final contentKey = await _deriveContentKey(
       keyPair: recipientPair,
       remotePublicKey: ephemeralPublic,
-    );
-    final contentKey = await _hkdf.deriveKey(
-      secretKey: shared,
-      nonce: salt,
-      info: _hkdfInfo,
+      salt: salt,
     );
 
     final cipherEnd = bytes.length - macLength;

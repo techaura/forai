@@ -18,7 +18,7 @@ enum _WalletOverflowAction { importVault, exportVault, encrypt, decrypt }
 class WalletPage extends StatefulWidget {
   final Vault vault;
   final int revision;
-  final int iterations;
+  final Future<void> Function() onChangePassword;
   final Future<void> Function() onLock;
   final Future<void> Function() onExportVault;
   final Future<void> Function() onImportVault;
@@ -29,7 +29,7 @@ class WalletPage extends StatefulWidget {
     super.key,
     required this.vault,
     required this.revision,
-    required this.iterations,
+    required this.onChangePassword,
     required this.onLock,
     required this.onExportVault,
     required this.onImportVault,
@@ -318,7 +318,7 @@ class _WalletPageState extends State<WalletPage> {
     if (picked == null) return;
 
     // "Import key" is intentionally separate from "Import vault".
-    // Refuse KWV1 backups here instead of treating them as arbitrary binary
+    // Refuse vault backups here instead of treating them as arbitrary binary
     // artifacts or silently changing the meaning of this button.
     if (FileService.isVaultFileName(picked.name)) {
       if (!mounted) return;
@@ -406,7 +406,11 @@ class _WalletPageState extends State<WalletPage> {
           content: Text(
             languageService.text(
               'lockFile.failed',
-              parameters: {'error': error},
+              parameters: {
+                'error': error is InvalidX25519KeyException
+                    ? languageService.text('lockFile.invalidRecipientKey')
+                    : error,
+              },
             ),
           ),
         ),
@@ -487,7 +491,11 @@ class _WalletPageState extends State<WalletPage> {
           content: Text(
             languageService.text(
               'unlockFile.failed',
-              parameters: {'error': error},
+              parameters: {
+                'error': error is InvalidX25519KeyException
+                    ? languageService.text('unlockFile.invalidArchiveKey')
+                    : error,
+              },
             ),
           ),
         ),
@@ -601,7 +609,13 @@ class _WalletPageState extends State<WalletPage> {
             ),
           IconButton(
             tooltip: languageService.text('settings.title'),
-            onPressed: _busy ? null : () => showSettingsDialog(context),
+            onPressed:
+                _busy
+                    ? null
+                    : () => showSettingsDialog(
+                      context,
+                      onChangePassword: widget.onChangePassword,
+                    ),
             icon: const Icon(Icons.settings_outlined),
           ),
           if (compactAppBar) ...[
@@ -1695,6 +1709,14 @@ class _TreePanel extends StatelessWidget {
   }
 }
 
+// Display the current product name for the original built-in root only.
+String _displayName(VaultNode node) {
+  if (node.isGroup && node.id == 'root' && node.name == 'WalletWalley') {
+    return 'WalletWally';
+  }
+  return node.name;
+}
+
 class _NodeTile extends StatelessWidget {
   final VaultNode node;
   final VaultNode selected;
@@ -1727,7 +1749,7 @@ class _NodeTile extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              node.name,
+              _displayName(node),
               style:
                   identical(node, selected)
                       ? TextStyle(color: Theme.of(context).colorScheme.primary)
@@ -1798,7 +1820,7 @@ class _DetailsPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(node.name, style: Theme.of(context).textTheme.headlineMedium),
+        Text(_displayName(node), style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 4),
         Text(
           node.isGroup

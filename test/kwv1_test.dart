@@ -6,7 +6,7 @@ import 'package:keywallet_multios/core/formats/kwv1.dart';
 
 // Cross-language KWV1 fixture generated according to the same binary format
 // used by KeyWallet 0.1.4. PBKDF2 iterations are intentionally low here so
-// unit tests stay fast; production writes 600000 iterations.
+// unit tests stay fast. New production vaults use KWV2.
 const _fixtureBase64 =
     'S1dWMegDAAAHAAAAAAAAAAABAgMEBQYHCAkKCwwNDg+goaKjpKWmp6ipqqu/A2pitIwP5Pk+yHk4C6OYqUhXlJiYyd0WW8UdYUyUHOB0B1fK/NKKSl7KDngc/YyfPf4reFyHxxH8eocASYly4Ux5BLH2861Xebqv1HKdaTy9sQgmRPmBPl7kud9J3t+aEPXe17tPY7sBJR4aT3BkV9X8axSL75n5PY5Qz2ZZnN6Dz9RRRTYlyvC5ZC41rp+VFzsNjGXTT+q494PqB3lPByWKCtyBXWX2oeUNEbsNW+5a9yu1AD9qOaj9q1ic/hMvPltfmULj33c9ABGD/9jNV6eZv7t5CuSYmAB/V79VXrZ6lOeAB+SP8QNbxEeZge73tgjwvbPZVtITqFOp0cquwnRpjXv9S9QXkRsk8L/DNT257vQjyp7rlKikZC8+jiVNO7lWowRud9VhAAtu+wHZcEtfN8FBq6GtRNQA0dceZT914tCtLbO7UdULOnXrYVjGEEjLY4As5Adhw/9Jzm9T+Kvsp2Ram68KmolJdxAzHMBujOJ6VCOBZCPuVwqUBdcTmbKN2QlrWA==';
 
