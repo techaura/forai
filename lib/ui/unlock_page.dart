@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/crypto/kwv2_crypto.dart';
 import 'settings_dialog.dart';
 import 'language_scope.dart';
 
@@ -27,11 +28,14 @@ class UnlockPage extends StatefulWidget {
 
 class _UnlockPageState extends State<UnlockPage> {
   final _password = TextEditingController();
+  final _confirmation = TextEditingController();
+  String? _validationError;
   bool _obscure = true;
 
   @override
   void dispose() {
     _password.dispose();
+    _confirmation.dispose();
     super.dispose();
   }
 
@@ -41,6 +45,15 @@ class _UnlockPageState extends State<UnlockPage> {
     if (widget.hasVault) {
       await widget.onUnlock(_password.text);
     } else {
+      if (!MasterPassword.accepts(_password.text)) {
+        setState(() => _validationError = 'vault.passwordRule');
+        return;
+      }
+      if (_password.text != _confirmation.text) {
+        setState(() => _validationError = 'vault.passwordMismatch');
+        return;
+      }
+      setState(() => _validationError = null);
       await widget.onCreate(_password.text);
     }
   }
@@ -106,10 +119,25 @@ class _UnlockPageState extends State<UnlockPage> {
 
                             TextField(
                               controller: _password,
+                              enabled: !widget.busy,
+                              autocorrect: false,
+                              enableSuggestions: false,
                               obscureText: _obscure,
                               autofocus: true,
-                              onSubmitted: (_) => _submit(),
+                              textInputAction:
+                                  widget.hasVault
+                                      ? TextInputAction.done
+                                      : TextInputAction.next,
+                              onSubmitted:
+                                  widget.hasVault ? (_) => _submit() : null,
                               decoration: InputDecoration(
+                                helperText:
+                                    widget.hasVault
+                                        ? null
+                                        : languageService.text(
+                                          'vault.passwordRule',
+                                        ),
+                                helperMaxLines: 5,
                                 labelText: languageService.text(
                                   'unlock.masterPassword',
                                 ),
@@ -127,10 +155,30 @@ class _UnlockPageState extends State<UnlockPage> {
                               ),
                             ),
 
-                            if (widget.error != null) ...[
+                            if (!widget.hasVault) ...[
+                              const SizedBox(height: 12),
+                              TextField(
+                                controller: _confirmation,
+                                enabled: !widget.busy,
+                                obscureText: true,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                onSubmitted: (_) => _submit(),
+                                decoration: InputDecoration(
+                                  border: const OutlineInputBorder(),
+                                  labelText: languageService.text(
+                                    'vault.confirmPassword',
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (_validationError != null ||
+                                widget.error != null) ...[
                               const SizedBox(height: 12),
                               Text(
-                                widget.error!,
+                                _validationError == null
+                                    ? widget.error!
+                                    : languageService.text(_validationError!),
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
                                 ),
@@ -156,8 +204,12 @@ class _UnlockPageState extends State<UnlockPage> {
                                   onPressed:
                                       widget.busy
                                           ? null
-                                          : () =>
-                                              widget.onImport(_password.text),
+                                          : () {
+                                            setState(
+                                              () => _validationError = null,
+                                            );
+                                            widget.onImport(_password.text);
+                                          },
                                   icon: const Icon(Icons.file_open),
                                   label: Text(
                                     languageService.text('unlock.importVault'),

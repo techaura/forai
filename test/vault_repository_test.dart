@@ -1,0 +1,151 @@
+import 'dart:io';
+
+import 'package:cryptography/cryptography.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:keywallet_multios/core/crypto/kwv1_crypto.dart';
+import 'package:keywallet_multios/core/formats/kwv2.dart';
+import 'package:keywallet_multios/core/vault/vault.dart';
+import 'package:keywallet_multios/core/vault/vault_repository.dart';
+
+void main() {
+  const password = 'blue paper winter trumpet';
+  const replacement = 'липа весна дерево часы';
+  late VaultRepository repo;
+  late File target;
+
+  setUp(() async {
+    final dir = await Directory.systemTemp.createTemp('kwv2-');
+    addTearDown(() => dir.delete(recursive: true));
+    repo = VaultRepository(directory: dir);
+    target = File('${dir.path}/${VaultRepository.localFileName}');
+  });
+
+  Future<String?> unexpectedPrompt() async => fail('Unexpected migration');
+
+  test('weak password and invalid import cannot create a vault', () async {
+    await expectLater(repo.create('x'), throwsArgumentError);
+    final raw = await Kwv1Crypto.encrypt(
+      Vault.empty(),
+      'old',
+      revision: 1,
+      iterations: 1,
+    );
+    raw.last ^= 1;
+    await expectLater(
+      repo.open(
+        password: 'old',
+        imported: raw,
+        requestMigration: unexpectedPrompt,
+      ),
+      throwsA(isA<Kwv1CryptoException>()),
+    );
+    expect(await repo.exists(), isFalse);
+  });
+
+  test(
+    'checks old credentials before migration, cancellation and write failure preserve KWV1',
+    () async {
+      final raw = await Kwv1Crypto.encrypt(
+        Vault.empty(),
+        'x',
+        revision: 3,
+        iterations: 1,
+      );
+      await target.writeAsBytes(raw);
+      await expectLater(
+        repo.open(password: 'bad', requestMigration: unexpectedPrompt),
+        throwsA(isA<Kwv1CryptoException>()),
+      );
+      expect(
+        await repo.open(password: 'x', requestMigration: () async => null),
+        isNull,
+      );
+      await expectLater(
+        repo.open(password: 'x', requestMigration: () async => 'short'),
+        throwsArgumentError,
+      );
+      expect(await repo.readRaw(), raw);
+      final blocker = await Directory('${target.path}.tmp').create();
+      await expectLater(
+        repo.open(password: 'x', requestMigration: () async => password),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await repo.readRaw(), raw);
+      await blocker.delete();
+      final opened =
+          (await repo.open(
+            password: 'x',
+            requestMigration: () async => password,
+          ))!;
+      addTearDown(opened.key.destroy);
+      expect(Kwv2Container.parse(await repo.readRaw()).revision, 3);
+      expect(await File('${target.path}.bak').exists(), isFalse);
+    },
+  );
+
+  test('recovers interrupted replacement before probing for a vault', () async {
+    final raw = await Kwv1Crypto.encrypt(
+      Vault.empty(),
+      'old',
+      revision: 1,
+      iterations: 1,
+    );
+    await File('${target.path}.bak').writeAsBytes(raw);
+    expect(await repo.exists(), isTrue);
+    expect(await repo.readRaw(), raw);
+  });
+
+  test(
+    'save rotates nonce, rekey preserves ID and rejects previous password',
+    () async {
+      final created = await repo.create(password);
+      final first = Kwv2Container.parse(await repo.readRaw());
+      created.vault.root.name = 'Secret note';
+      final saved = await repo.save(created);
+      final raw = await repo.readRaw();
+      final second = Kwv2Container.parse(raw);
+      expect(second.nonce, isNot(first.nonce));
+      expect(second.vaultId, first.vaultId);
+      expect(second.revision, 2);
+      await expectLater(
+        repo.changePassword(saved, 'wrong', replacement),
+        throwsA(isA<SecretBoxAuthenticationError>()),
+      );
+      await expectLater(
+        repo.changePassword(saved, password, 'x'),
+        throwsArgumentError,
+      );
+      expect(await repo.readRaw(), raw);
+      final changed = await repo.changePassword(saved, password, replacement);
+      saved.key.destroy();
+      changed.key.destroy();
+      final current = await repo.readRaw();
+      final third = Kwv2Container.parse(current);
+      expect(third.vaultId, first.vaultId);
+      expect(third.salt, isNot(second.salt));
+      expect(third.revision, 3);
+      await expectLater(
+        repo.open(password: password, requestMigration: unexpectedPrompt),
+        throwsA(isA<SecretBoxAuthenticationError>()),
+      );
+      raw.last ^= 1;
+      await expectLater(
+        repo.open(
+          password: password,
+          imported: raw,
+          requestMigration: unexpectedPrompt,
+        ),
+        throwsA(isA<SecretBoxAuthenticationError>()),
+      );
+      expect(await repo.readRaw(), current);
+      final reopened =
+          (await repo.open(
+            password: replacement,
+            requestMigration: unexpectedPrompt,
+          ))!;
+      addTearDown(reopened.key.destroy);
+      expect(reopened.vault.root.name, 'Secret note');
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+}

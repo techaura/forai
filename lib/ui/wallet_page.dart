@@ -18,7 +18,7 @@ enum _WalletOverflowAction { importVault, exportVault, encrypt, decrypt }
 class WalletPage extends StatefulWidget {
   final Vault vault;
   final int revision;
-  final int iterations;
+  final Future<void> Function() onChangePassword;
   final Future<void> Function() onLock;
   final Future<void> Function() onExportVault;
   final Future<void> Function() onImportVault;
@@ -29,7 +29,7 @@ class WalletPage extends StatefulWidget {
     super.key,
     required this.vault,
     required this.revision,
-    required this.iterations,
+    required this.onChangePassword,
     required this.onLock,
     required this.onExportVault,
     required this.onImportVault,
@@ -318,7 +318,7 @@ class _WalletPageState extends State<WalletPage> {
     if (picked == null) return;
 
     // "Import key" is intentionally separate from "Import vault".
-    // Refuse KWV1 backups here instead of treating them as arbitrary binary
+    // Refuse vault backups here instead of treating them as arbitrary binary
     // artifacts or silently changing the meaning of this button.
     if (FileService.isVaultFileName(picked.name)) {
       if (!mounted) return;
@@ -601,7 +601,13 @@ class _WalletPageState extends State<WalletPage> {
             ),
           IconButton(
             tooltip: languageService.text('settings.title'),
-            onPressed: _busy ? null : () => showSettingsDialog(context),
+            onPressed:
+                _busy
+                    ? null
+                    : () => showSettingsDialog(
+                      context,
+                      onChangePassword: widget.onChangePassword,
+                    ),
             icon: const Icon(Icons.settings_outlined),
           ),
           if (compactAppBar) ...[

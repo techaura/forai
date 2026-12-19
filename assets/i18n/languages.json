@@ -67,6 +67,15 @@
           "importVault": ".kwvault importieren"
         },
         "vault": {
+          "upgrade": "Auf KWV2 umstellen",
+          "upgradeNotice": "Zum Öffnen wird eine App mit KWV2-Unterstützung benötigt. Ältere KWV1-Apps können die neue Datei nicht lesen. Wählen Sie ein neues Passwort für Argon2id. Alte Sicherungen behalten ihr bisheriges Passwort.",
+          "changePassword": "Master-Passwort ändern",
+          "currentPassword": "Aktuelles Passwort",
+          "newPassword": "Neues Master-Passwort",
+          "confirmPassword": "Passwort bestätigen",
+          "passwordChanged": "Master-Passwort geändert. Frühere Sicherungen behalten das alte Passwort.",
+          "passwordRule": "Mindestens 15 Zeichen ohne Leerzeichen am Rand. Vermeiden Sie wiederholte Muster.",
+          "passwordMismatch": "Die Passwörter stimmen nicht überein.",
           "wrongPasswordOrDamaged": "Falsches Passwort oder beschädigter Tresor.",
           "passwordBeforeImport": "Geben Sie zuerst das Passwort der .kwvault-Datei ein.",
           "exported": "Verschlüsselter Tresor exportiert",
@@ -80,7 +89,7 @@
         },
         "wallet": {
           "operationFailed": "Vorgang fehlgeschlagen: {error}",
-          "revision": "KWV1 · Rev. {revision}",
+          "revision": "KWV2 · Rev. {revision}",
           "importVault": "Tresor importieren",
           "exportVault": "Tresor exportieren",
           "importEncryptedVaultTooltip": "Verschlüsselten Tresor importieren",
@@ -369,6 +378,15 @@
           "importVault": "Import .kwvault"
         },
         "vault": {
+          "upgrade": "Upgrade to KWV2",
+          "upgradeNotice": "Only apps with KWV2 support can open the upgraded vault. Older KWV1 apps cannot read it. Choose a new password for Argon2id. Existing backups keep their old password.",
+          "changePassword": "Change master password",
+          "currentPassword": "Current password",
+          "newPassword": "New master password",
+          "confirmPassword": "Confirm password",
+          "passwordChanged": "Master password changed. Existing backups keep their old password.",
+          "passwordRule": "Use at least 15 characters, excluding leading and trailing spaces. Avoid repeating patterns.",
+          "passwordMismatch": "Passwords do not match.",
           "wrongPasswordOrDamaged": "Wrong password or damaged vault.",
           "passwordBeforeImport": "Enter the password of the .kwvault first.",
           "exported": "Encrypted vault exported",
@@ -382,7 +400,7 @@
         },
         "wallet": {
           "operationFailed": "Operation failed: {error}",
-          "revision": "KWV1 · rev {revision}",
+          "revision": "KWV2 · rev {revision}",
           "importVault": "Import vault",
           "exportVault": "Export vault",
           "importEncryptedVaultTooltip": "Import encrypted vault",
@@ -671,6 +689,15 @@
           "importVault": "Importar .kwvault"
         },
         "vault": {
+          "upgrade": "Actualizar a KWV2",
+          "upgradeNotice": "El almacén actualizado requiere una aplicación compatible con KWV2. Las versiones anteriores de KWV1 no podrán abrirlo. Elige una contraseña nueva para Argon2id. Las copias anteriores conservan la contraseña antigua.",
+          "changePassword": "Cambiar contraseña maestra",
+          "currentPassword": "Contraseña actual",
+          "newPassword": "Nueva contraseña maestra",
+          "confirmPassword": "Confirmar contraseña",
+          "passwordChanged": "Contraseña maestra actualizada. Las copias anteriores conservan la contraseña antigua.",
+          "passwordRule": "Usa al menos 15 caracteres sin contar los espacios iniciales y finales. Evita patrones repetidos.",
+          "passwordMismatch": "Las contraseñas no coinciden.",
           "wrongPasswordOrDamaged": "Contraseña incorrecta o almacén dañado.",
           "passwordBeforeImport": "Introduce primero la contraseña del .kwvault.",
           "exported": "Almacén cifrado exportado",
@@ -684,7 +711,7 @@
         },
         "wallet": {
           "operationFailed": "La operación falló: {error}",
-          "revision": "KWV1 · rev. {revision}",
+          "revision": "KWV2 · rev. {revision}",
           "importVault": "Importar almacén",
           "exportVault": "Exportar almacén",
           "importEncryptedVaultTooltip": "Importar almacén cifrado",
@@ -973,6 +1000,15 @@
           "importVault": "Importer .kwvault"
         },
         "vault": {
+          "upgrade": "Passer à KWV2",
+          "upgradeNotice": "Le coffre mis à jour nécessite une application compatible KWV2. Les anciennes versions KWV1 ne pourront plus l’ouvrir. Choisissez un nouveau mot de passe pour Argon2id. Les sauvegardes existantes gardent l’ancien mot de passe.",
+          "changePassword": "Changer le mot de passe maître",
+          "currentPassword": "Mot de passe actuel",
+          "newPassword": "Nouveau mot de passe maître",
+          "confirmPassword": "Confirmer le mot de passe",
+          "passwordChanged": "Mot de passe maître modifié. Les sauvegardes existantes gardent l’ancien mot de passe.",
+          "passwordRule": "Au moins 15 caractères, hors espaces au début et à la fin. Évitez les suites répétitives.",
+          "passwordMismatch": "Les mots de passe ne correspondent pas.",
           "wrongPasswordOrDamaged": "Mot de passe incorrect ou coffre endommagé.",
           "passwordBeforeImport": "Saisissez d’abord le mot de passe du .kwvault.",
           "exported": "Coffre chiffré exporté",
@@ -986,7 +1022,7 @@
         },
         "wallet": {
           "operationFailed": "Échec de l’opération : {error}",
-          "revision": "KWV1 · rév. {revision}",
+          "revision": "KWV2 · rév. {revision}",
           "importVault": "Importer le coffre",
           "exportVault": "Exporter le coffre",
           "importEncryptedVaultTooltip": "Importer un coffre chiffré",
@@ -1275,6 +1311,15 @@
           "importVault": "Імпортувати .kwvault"
         },
         "vault": {
+          "upgrade": "Перейти на KWV2",
+          "upgradeNotice": "Оновлене сховище можна відкрити лише в застосунках із підтримкою KWV2. Старі версії з KWV1 його не прочитають. Виберіть новий пароль для Argon2id. Попередні резервні копії зберігають старий пароль.",
+          "changePassword": "Змінити майстер-пароль",
+          "currentPassword": "Поточний пароль",
+          "newPassword": "Новий майстер-пароль",
+          "confirmPassword": "Підтвердьте пароль",
+          "passwordChanged": "Майстер-пароль змінено. Попередні резервні копії зберігають старий пароль.",
+          "passwordRule": "Щонайменше 15 символів без урахування пробілів на початку й у кінці. Уникайте повторюваних послідовностей.",
+          "passwordMismatch": "Паролі не збігаються.",
           "wrongPasswordOrDamaged": "Неправильний пароль або пошкоджене сховище.",
           "passwordBeforeImport": "Спочатку введіть пароль від .kwvault.",
           "exported": "Зашифроване сховище експортовано",
@@ -1288,7 +1333,7 @@
         },
         "wallet": {
           "operationFailed": "Операцію не виконано: {error}",
-          "revision": "KWV1 · рев. {revision}",
+          "revision": "KWV2 · рев. {revision}",
           "importVault": "Імпортувати сховище",
           "exportVault": "Експортувати сховище",
           "importEncryptedVaultTooltip": "Імпортувати зашифроване сховище",
@@ -1577,6 +1622,15 @@
           "importVault": "Importa .kwvault"
         },
         "vault": {
+          "upgrade": "Passa a KWV2",
+          "upgradeNotice": "Per aprire la cassaforte aggiornata serve un’app compatibile con KWV2. Le versioni precedenti con KWV1 non potranno leggerla. Scegli una nuova password per Argon2id. I backup esistenti conservano la vecchia password.",
+          "changePassword": "Cambia password principale",
+          "currentPassword": "Password attuale",
+          "newPassword": "Nuova password principale",
+          "confirmPassword": "Conferma password",
+          "passwordChanged": "Password principale modificata. I backup esistenti conservano la vecchia password.",
+          "passwordRule": "Usa almeno 15 caratteri esclusi gli spazi iniziali e finali. Evita sequenze ripetute.",
+          "passwordMismatch": "Le password non coincidono.",
           "wrongPasswordOrDamaged": "Password errata o vault danneggiato.",
           "passwordBeforeImport": "Inserisci prima la password del .kwvault.",
           "exported": "Vault cifrato esportato",
@@ -1590,7 +1644,7 @@
         },
         "wallet": {
           "operationFailed": "Operazione non riuscita: {error}",
-          "revision": "KWV1 · rev. {revision}",
+          "revision": "KWV2 · rev. {revision}",
           "importVault": "Importa vault",
           "exportVault": "Esporta vault",
           "importEncryptedVaultTooltip": "Importa vault cifrato",
