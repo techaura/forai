@@ -23,6 +23,10 @@ abstract interface class RevisionStore {
 }
 
 class DeviceRevisionStore implements RevisionStore {
+  final bool portable;
+
+  DeviceRevisionStore({this.portable = false});
+
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(
       resetOnError: false,
@@ -30,7 +34,10 @@ class DeviceRevisionStore implements RevisionStore {
     ),
   );
 
-  String _name(String? id) => 'com.steppefort.WalletWally.v1.${id ?? 'active'}';
+  String _name(String? id) {
+    final namespace = portable ? 'WalletWally.Portable' : 'WalletWally';
+    return 'com.steppefort.$namespace.v1.${id ?? 'active'}';
+  }
 
   @override
   Future<VaultStamp?> read([String? id]) async {

@@ -95,16 +95,24 @@ class Kwv2Key {
     }
   }
 
-  Future<Uint8List> encrypt(Vault vault, int revision) async {
+  Future<Uint8List> encrypt(
+    Vault vault,
+    int revision, {
+    ContainerPurpose purpose = ContainerPurpose.vault,
+  }) async {
     vault.validate();
     final nonce = _randomBytes(12);
     final header = Kwv2Container.buildHeader(
+      purpose: purpose,
       revision: revision,
       vaultId: _vaultId,
       salt: _salt,
       nonce: nonce,
     );
-    final plain = vault.toUtf8Bytes();
+    final plain =
+        purpose == ContainerPurpose.module
+            ? _padModule(vault.toUtf8Bytes())
+            : vault.toUtf8Bytes();
     try {
       final box = await _aes.encrypt(
         plain,
@@ -122,18 +130,56 @@ class Kwv2Key {
     }
   }
 
+  // Both the true length and the random padding are inside the AEAD envelope.
+  static Uint8List _padModule(Uint8List payload) {
+    try {
+      if (payload.length > 0xffffffff) throw ArgumentError('Module too large');
+      final padded = Uint8List(
+        Kwv2Container.moduleSize(payload.length) -
+            Kwv2Container.headerLength -
+            Kwv2Container.tagLength,
+      );
+      ByteData.sublistView(padded).setUint32(0, payload.length, Endian.little);
+      const start = Kwv2Container.moduleLengthSize;
+      final end = start + payload.length;
+      padded.setRange(start, end, payload);
+      padded.setRange(end, padded.length, _randomBytes(padded.length - end));
+      return padded;
+    } finally {
+      payload.fillRange(0, payload.length, 0);
+    }
+  }
+
   Future<Vault> decrypt(Kwv2Container container) async {
     final box = SecretBox(
       container.cipherText,
       nonce: container.nonce,
       mac: Mac(container.tag),
     );
-    final plain = await _aes.decrypt(
+    final decrypted = await _aes.decrypt(
       box,
       secretKey: _key,
       aad: container.header,
     );
+    final plain =
+        decrypted is Uint8List ? decrypted : Uint8List.fromList(decrypted);
+    if (!identical(plain, decrypted)) {
+      decrypted.fillRange(0, decrypted.length, 0);
+    }
     try {
+      if (container.purpose == ContainerPurpose.module) {
+        const start = Kwv2Container.moduleLengthSize;
+        final length = ByteData.sublistView(plain).getUint32(0, Endian.little);
+        final padding = plain.length - start - length;
+        if (length == 0 ||
+            padding < 0 ||
+            padding >= Kwv2Container.moduleBlockSize) {
+          throw const FormatException('Invalid module length');
+        }
+        return Vault.fromUtf8Bytes(
+          Uint8List.sublistView(plain, start, start + length),
+        );
+      }
       return Vault.fromUtf8Bytes(plain);
     } finally {
       plain.fillRange(0, plain.length, 0);

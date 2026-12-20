@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app_preferences.dart';
 
 class AppLanguage {
   final String code;
@@ -19,6 +20,11 @@ class AppLanguage {
 }
 
 class LanguageService extends ChangeNotifier {
+  final AppPreferences _preferences;
+
+  LanguageService({AppPreferences? preferences})
+      : _preferences = preferences ?? AppPreferences();
+
   static const String _assetPath = 'assets/i18n/languages.json';
   static const String _preferenceKey = 'language_code';
 
@@ -58,6 +64,7 @@ class LanguageService extends ChangeNotifier {
     }
 
     productName = product['name']?.toString() ?? 'WalletWally';
+    if (_preferences.isPortable) productName += ' Portable';
 
     defaultLanguage = json['defaultLanguage']?.toString() ?? 'ua';
     fallbackLanguage = json['fallbackLanguage']?.toString() ?? 'en';
@@ -109,8 +116,7 @@ class LanguageService extends ChangeNotifier {
 
     _validateLanguageSchemas();
 
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(_preferenceKey);
+    final saved = await _preferences.read<String>(_preferenceKey);
 
     if (saved != null && _languages.containsKey(saved)) {
       _currentLanguageCode = saved;
@@ -130,11 +136,8 @@ class LanguageService extends ChangeNotifier {
       return;
     }
 
+    await _preferences.write(_preferenceKey, code);
     _currentLanguageCode = code;
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_preferenceKey, code);
-
     notifyListeners();
   }
 
