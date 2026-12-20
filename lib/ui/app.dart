@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import '../core/vault/revision_store.dart';
 import '../core/vault/vault_repository.dart';
+import '../services/bluetooth_keyboard.dart';
 import '../services/external_ui_guard.dart';
 import '../services/file_service.dart';
 import '../services/language_service.dart';
@@ -612,6 +613,7 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
   Future<void> _lock() async {
     if (!mounted) return;
 
+    unawaited(BluetoothKeyboard.close());
     _cancelAutoLockTimer();
     _sessionGeneration++;
 

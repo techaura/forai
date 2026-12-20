@@ -32,6 +32,14 @@ try {
     [IO.File]::WriteAllBytes($modified, $bytes)
     Test-WalletPackage $modified 3
     Write-Output 'Modified package rejected at Authenticode verification.'
+    $bytes = [IO.File]::ReadAllBytes($exe)
+    $dll = [IO.File]::ReadAllBytes((Join-Path $build 'x64/portable-test/dartjni.dll'))
+    $index = $encoding.GetString($bytes).IndexOf($encoding.GetString($dll), [StringComparison]::Ordinal)
+    if ($index -lt 0) { throw 'Cannot find embedded signed dartjni.dll.' }
+    $bytes[$index + 512] = $bytes[$index + 512] -bxor 1
+    [IO.File]::WriteAllBytes($modified, $bytes)
+    Test-WalletPackage $modified 3
+    Write-Output 'Modified embedded DLL rejected.'
     if (Test-Path -LiteralPath (Join-Path $root 'userdata')) { throw 'Unexpected userdata.' }
 
     Set-Content -LiteralPath (Join-Path $root 'flutter_windows.dll') -Value 'not a library'
@@ -51,6 +59,35 @@ try {
         }
         $engine = $child.Modules | Where-Object { $_.ModuleName -eq 'flutter_windows.dll' }
         if ($engine.FileName -ne (Join-Path $temp 'flutter_windows.dll')) { throw 'Unexpected engine path.' }
+        $libraries = @(Get-ChildItem -LiteralPath $temp -Filter '*.dll' -File)
+        if ($libraries.Count -ne 6) { throw 'Unexpected portable library count.' }
+        foreach ($lib in $libraries) {
+            $leaf = [Security.Cryptography.X509Certificates.X509Certificate]::CreateFromSignedFile($lib.FullName)
+            try {
+                if ($lib.Name -in @('msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll')) {
+                    if ($leaf.Subject -notmatch 'O=Microsoft Corporation(,|$)' -or
+                        (Get-AuthenticodeSignature -LiteralPath $lib.FullName).Status -ne 'Valid') {
+                        throw "Invalid Microsoft signature for $($lib.Name)"
+                    }
+                } elseif ($leaf.GetCertHashString('SHA256') -ne $signature.SignerCertificate.GetCertHashString('SHA256')) {
+                    throw "Mismatched publisher for $($lib.Name)"
+                }
+                $loaded = $child.Modules | Where-Object { $_.ModuleName -eq $lib.Name }
+                if ($loaded -and $loaded.FileName -ne $lib.FullName) {
+                    throw "Unexpected load path for $($lib.Name)"
+                }
+                try {
+                    $h = [IO.File]::Open($lib.FullName, 'Open', 'Write', 'ReadWrite')
+                    $h.Dispose()
+                    throw "Missing write lock for $($lib.Name)"
+                } catch [IO.IOException] {
+                    if (($_.Exception.HResult -band 65535) -ne 32) { throw }
+                }
+                Write-Output "$($lib.Name) signed and locked ($($leaf.Subject))"
+            } finally {
+                $leaf.Dispose()
+            }
+        }
         if (Test-Path -LiteralPath (Join-Path $temp 'userdata')) { throw 'User data in temp.' }
         try {
             $handle = [IO.File]::OpenWrite((Join-Path $temp 'data/app.so'))

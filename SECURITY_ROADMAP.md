@@ -89,7 +89,8 @@ SEC-1 проверена на Windows, остаётся замер на Android.
 На носителе достаточно `WalletWally.exe` и папки `userdata`. При первом запуске папка создаётся автоматически. Для перехода с SEC-4 закройте приложение, поместите новый EXE в чистую папку и скопируйте туда свою `userdata`. Флаг и DLL из старого ZIP не нужны. При обновлении заменяйте только EXE.
 
 - [x] Упаковать Flutter, DLL, данные и подписанное внутреннее приложение в ресурсы EXE. Подписать весь загрузчик с манифестом SHA-256 через [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool).
-- [x] Проверять обе подписи через [WinVerifyTrust](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrust) и сверять SHA-256 сертификата с ожидаемым. При запуске использовать локальное хранилище доверия и кеш Windows без сетевых запросов за актуальными данными об отзыве.
+- [x] Проверять загрузчик, внутренний EXE и каждую распакованную DLL через [WinVerifyTrust](https://learn.microsoft.com/en-us/windows/win32/api/wintrust/nf-wintrust-winverifytrust). Для каждого файла сверять SHA-256 сертификата с ожидаемым. При запуске использовать локальное хранилище доверия и кеш Windows без сетевых запросов за актуальными данными об отзыве.
+- [x] Подписывать копии `flutter_windows.dll`, `dartjni.dll` и `flutter_secure_storage_windows_plugin.dll` ключом издателя сборки. Проверять и сохранять встроенные подписи Microsoft у трёх библиотек Visual C++. Тест проверяет отказ при изменении встроенной DLL, загрузку из приватного каталога и блокировку записи во все шесть библиотек. Эти проверки относятся к однофайловому EXE, старый ZIP из SEC-4 их не выполняет.
 - [x] Для каждого запуска создавать отдельную папку `%LOCALAPPDATA%\WalletWally-{GUID}` с доступом текущего пользователя и SYSTEM. Сверять встроенные и записанные файлы, удерживать их открытыми без разрешения на запись и удаление. Ограничить [поиск DLL](https://learn.microsoft.com/en-us/cpp/build/reference/dependentloadflag) загрузчика каталогом System32, приложения — каталогами пакета и System32.
 - [x] Хранить изменяемые данные отдельно от подписанных ресурсов. Изменение ресурса внутри EXE нарушает [подпись Authenticode](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format). Метки SEC-3 остаются в Диспетчере учётных данных. После выхода загрузчик удаляет папку распаковки. При аварийном завершении она может остаться на диске.
 - [ ] Подписать выпуск сертификатом издателя, которому доверяет Windows, с отметкой времени RFC 3161. Проверить выпуск на втором компьютере.
@@ -103,7 +104,7 @@ pwsh -File tool/test_signed_portable.ps1
 
 Файл `build/windows/signed-test/WalletWally.exe` подписан одноразовым самоподписанным сертификатом WalletWally TEST ONLY. Windows сообщает о недоверенном корне. Только тестовый загрузчик допускает эту ошибку для встроенного отпечатка. Хранилище доверия Windows не изменяется. Каждый запуск сборки создаёт новый ключ. Используйте тестовые данные.
 
-**Выпуск.** Задайте отпечаток сертификата подписи кода из `Cert:\CurrentUser\My` и URL службы отметок времени своего поставщика. Скрипт проверяет обе подписи и отметки времени через SignTool. При ошибке сборка останавливается.
+**Выпуск.** Задайте отпечаток сертификата подписи кода из `Cert:\CurrentUser\My` и URL службы отметок времени своего поставщика. Скрипт проверяет подписи и отметки времени файлов издателя через SignTool. При ошибке сборка останавливается.
 
 ```powershell
 pwsh -File tool/build_signed_portable.ps1 -Thumbprint $thumbprint -TimestampUrl $timestampUrl
@@ -113,6 +114,39 @@ Get-AuthenticodeSignature -LiteralPath .\build\windows\signed-release\WalletWall
 **Границы защиты.** До запуска проверьте статус Valid и ожидаемого издателя из независимого доверенного источника. Самопроверка и режим `--verify-only` полезны для диагностики и не гарантируют подлинность полностью заменённого EXE. Для принудительной блокировки чужого EXE нужна внешняя политика, например [Windows App Control](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/appcontrol-and-applocker-overview). Проверки рассчитаны на подмену файлов на носителе. Они не защищают от вредоносного процесса с правами текущего пользователя или администратора на компьютере.
 
 [Загрузчик](windows/portable/launcher.cpp) · [Сборка и подпись](tool/build_signed_portable.ps1) · [Проверка на Windows](tool/test_signed_portable.ps1)
+
+## Защита и подпись Android
+
+В манифесте отключены Auto Backup и полное резервное копирование. [Правила извлечения](android/app/src/main/res/xml/data_extraction_rules.xml) исключают данные приложения из облачного копирования и системного переноса. Ручной экспорт на носитель остаётся доступен. Для всего окна включён `FLAG_SECURE`, а с Android 13 отдельно запрещены снимки для списка недавних приложений.
+
+Для сборки на Windows после `flutter pub get` выполните из корня проекта
+
+```powershell
+pwsh -NoProfile -File tool/build_android_release.ps1
+```
+
+[Сценарий](tool/build_android_release.ps1) проверяет подпись итогового `build/app/outputs/flutter-apk/app-release.apk` и отпечаток сертификата WalletWally. При отсутствии ключа release-сборка останавливается. Для отладки по-прежнему используется Android Debug. Сборку с прежней отладочной подписью нельзя обновить этим APK поверх установленной версии. До удаления сохраните нужные данные ручным экспортом.
+
+Локальный ключ PKCS#12 с псевдонимом `walletwally` хранится в `%LOCALAPPDATA%\Steppefort\WalletWally\signing\walletwally.p12`. Пароль в `password.dpapi` привязан к профилю Windows. Для сборки на другом компьютере передайте путь к этому же ключу и пароль через секреты `WALLETWALLY_KEYSTORE` и `WALLETWALLY_STORE_PASSWORD`. Пароль ключа и контейнера должен совпадать.
+
+**Резервная копия ключа издателя.** Сохраните `walletwally.p12` на защищённом носителе и отдельно сохраните пароль в независимом хранилище секретов. Одна копия `password.dpapi` не гарантирует восстановление после потери профиля. Для переноса без вывода пароля на экран можно экспортировать тот же ключ с новым паролем. В PowerShell укажите в `$destination` полный путь к новому файлу на защищённом носителе. Новый пароль задаётся в запросе keytool.
+
+```powershell
+$dir = Join-Path $env:LOCALAPPDATA 'Steppefort/WalletWally/signing'
+if (!$destination -or (Test-Path -LiteralPath $destination)) { throw 'Choose a new backup file.' }
+$secret = ConvertTo-SecureString ([IO.File]::ReadAllText("$dir/password.dpapi"))
+try {
+    $env:WW_SOURCE_PASSWORD = [Net.NetworkCredential]::new('', $secret).Password
+    keytool -importkeystore -srckeystore "$dir/walletwally.p12" -srcstoretype PKCS12 -srcstorepass:env WW_SOURCE_PASSWORD -srcalias walletwally -destkeystore $destination -deststoretype PKCS12
+    if ($LASTEXITCODE -ne 0) { throw 'Key export failed.' }
+    keytool -list -keystore $destination -alias walletwally
+} finally {
+    $env:WW_SOURCE_PASSWORD = $null
+    $secret.Dispose()
+}
+```
+
+Сверьте SHA-256 сертификата в копии с отпечатком из сценария сборки. Храните новый пароль отдельно от копии. [Подпись Android](https://developer.android.com/studio/publish/app-signing) · [Правила резервного копирования](https://developer.android.com/identity/data/autobackup)
 
 ## Перенос объектов между кошельками
 
@@ -158,8 +192,26 @@ Get-AuthenticodeSignature -LiteralPath .\build\windows\signed-release\WalletWall
 
 [Генератор](lib/core/vault/password_entry.dart) · [Последовательность вставки](lib/services/system_paste.dart) · [Windows](windows/runner/system_paste.cpp) · [Тесты](test/password_entry_test.dart)
 
-### Возможность ввода с Android по Bluetooth
+### Steppefort Bluetooth Keyboard
 
-Проверена применимость [BluetoothHidDevice](https://developer.android.com/reference/android/bluetooth/BluetoothHidDevice) для Android 9+ (API 28). В проекте есть канал Flutter–Kotlin. Для ввода с телефона потребуется добавить поддержку роли HID Device и [разрешения Bluetooth](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions). На конкретном телефоне нужно проверить успешную регистрацию профиля клавиатуры. Android снимает регистрацию, когда приложение перестаёт работать на переднем плане. Поддержку остальных функций на Android до версии 9 можно сохранить.
+На Android 9+ используется [Bluetooth HID Device](https://developer.android.com/reference/android/bluetooth/BluetoothHidDevice). Для Android 12+ нужны [разрешения Bluetooth](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions) на подключение и видимость. WalletWally не сканирует окружение. Ввод возможен только после выбора уже сопряжённого ПК.
 
-[Windows 11 поддерживает Bluetooth HID](https://learn.microsoft.com/en-us/windows-hardware/drivers/bluetooth/general-bluetooth-support-in-windows/). Предлагаемый сценарий требует выбора сопряжённого компьютера и явного нажатия «Ввести» для одного поля. Перед первой передачей проверьте на несекретной строке [раскладку Windows](https://learn.microsoft.com/en-us/windows/win32/inputdev/about-keyboard-input) и спецсимволы. Телефон не видит, куда на ПК установлен курсор. Автоматическую отправку при подключении и нажатие Enter не предусматриваем. Реализация и проверка на реальных устройствах пока не выполнены.
+1. Нажмите значок Bluetooth рядом с настройками на экране разблокировки или в открытом убежище. Дождитесь сообщения о регистрации HID. При первом сопряжении важно зарегистрировать клавиатуру до того, как Windows запросит службы телефона.
+2. Если ПК уже связан с телефоном и видит клавиатуру, просто выберите его. Иначе нажмите «Додати клавіатуру у Windows» и подтвердите видимость телефона на 120 секунд. При поиске Windows показывает Bluetooth-имя телефона. Отдельная галочка меняет его на Steppefort Bluetooth Keyboard для всех устройств. Это постоянное изменение, его можно отменить в настройках Bluetooth телефона.
+3. Оставьте экран открытым. На ПК выберите «Добавить устройство» → Bluetooth и подтвердите совпадающий код на обоих устройствах. Нажмите «Оновити» в WalletWally и выберите компьютер. Если у старой пары определяются только аудиослужбы, удалите эту пару и повторите сопряжение при активной HID-клавиатуре.
+4. Сверьте имя и адрес ПК. При подключении текст не передаётся. Включите Num Lock, установите курсор в Блокнот и нажмите «Тест». Должно появиться ровно `Ab3@-_.!?`. На экране настройки доступна только тестовая строка. «Готово» сохраняет подключение.
+5. Для ввода из записи нажмите «Ввести» рядом с «Копіювати», установите курсор в нужное поле ПК и подтвердите отправку одного поля. При двухстраничном входе выберите пароль на следующей странице. Телефон не видит фокус и содержимое экрана ПК. Проверьте ввод на вымышленных данных в конкретной программе до использования паролей.
+6. Для отключения выберите «Від’єднати», заблокируйте WalletWally или сверните приложение. При потере фокуса телефона передача прерывается. Автоматического повтора нет. Перед повтором очистите частично введённую строку на ПК.
+
+**Windows · Alt + NumPad** включён по умолчанию. Каждому символу соответствуют четыре [десятичные цифры на цифровой клавиатуре с удержанием Alt](https://support.microsoft.com/en-us/word/insert-ascii-or-unicode-latin-based-symbols-and-characters). Например, для A используется 0065. Ввод требует Num Lock и зависит от поддержки Alt-кодов программой. Для несовместимых полей выключите этот режим и выберите English (US) на ПК, отключив Caps Lock. Обычный HID передаёт физические клавиши быстрее.
+
+Поддерживаются 1–256 печатных символов ASCII в одной строке, включая пробелы. Проверка охватывает всё поле до первого нажатия. Для прочих символов доступно копирование. Команда ввода не использует буфер обмена, не отправляет Tab или Enter.
+
+**Проверка на moto g06, Android 15.** После сопряжения при активной службе HID Windows обнаружила клавиатуру. Подтверждено повторное подключение. В WalletWally 1.1.2 тестовая строка совпала посимвольно в поле Windows Forms с украинской, русской и английской (US) раскладками. Ввод в браузерах, приложениях с собственными обработчиками клавиш и работа на HyperOS требуют отдельной проверки.
+
+[Интерфейс](lib/ui/bluetooth_keyboard_dialog.dart) · [Раскладка US](lib/services/bluetooth_keyboard.dart) · [Android HID](android/app/src/main/kotlin/com/steppefort/keywallet_multios/BluetoothKeyboard.kt) · [Тесты](test/bluetooth_keyboard_test.dart)
+
+### Дальнейшая работа с убежищами
+
+- Открывать и изменять внешние убежища на Android и Windows без замены локального. Разделить открытие внешнего файла, восстановление и перенос записей. Проверить безопасное сохранение при извлечении носителя.
+- Воспроизвести на тестовых данных ошибку `FormatException` при импорте после обновления на Xiaomi Redmi Note 14 Pro, HyperOS 3.0.303.0, Android 16. По сообщению пользователя, прежнее убежище открылось, а после чистой установки импорт прошёл. Проверить совместимость старых данных и оставшиеся надписи интерфейса. Причина пока не установлена.

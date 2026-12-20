@@ -18,6 +18,7 @@ struct Entry {
   WORD id;
   const wchar_t* name;
   Digest digest;
+  Digest dll_signer{};
 };
 #include "payload.h"
 
@@ -45,7 +46,7 @@ Digest Hash(const BYTE* data, DWORD size) {
 
 // WinVerifyTrust checks the PE digest, including all resources. Pin the
 // actual signer from that verification, not just a certificate in the file.
-void VerifyPublisher(const fs::path& path) {
+void VerifyPublisher(const fs::path& path, const Digest& expected) {
   WINTRUST_FILE_INFO file{};
   file.cbStruct = sizeof(file);
   file.pcwszFilePath = path.c_str();
@@ -62,14 +63,14 @@ void VerifyPublisher(const fs::path& path) {
   const LONG status = WinVerifyTrust(window, &policy, &trust);
   bool valid = false;
   if (status == ERROR_SUCCESS ||
-      (kTestCertificate && status == CERT_E_UNTRUSTEDROOT)) {
+      (kTestCertificate && expected == kPublisher && status == CERT_E_UNTRUSTEDROOT)) {
     auto provider = WTHelperProvDataFromStateData(trust.hWVTStateData);
     auto signer = provider ? WTHelperGetProvSignerFromChain(provider, 0, FALSE, 0)
                            : nullptr;
     auto leaf = signer ? WTHelperGetProvCertFromChain(signer, 0) : nullptr;
     if (leaf && leaf->pCert) {
       auto cert = leaf->pCert;
-      valid = Hash(cert->pbCertEncoded, cert->cbCertEncoded) == kPublisher;
+      valid = Hash(cert->pbCertEncoded, cert->cbCertEncoded) == expected;
     }
   }
   trust.dwStateAction = WTD_STATEACTION_CLOSE;
@@ -123,6 +124,17 @@ struct Workspace {
   fs::path root = CreatePrivateDirectory();
   std::vector<Handle> locks;
 
+  void LockRoot() {
+    Handle dir(CreateFileW(root.c_str(), FILE_READ_ATTRIBUTES,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                           OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS |
+                           FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(dir.get(), &info) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) throw kStorage;
+    locks.push_back(std::move(dir));
+  }
+
   ~Workspace() {
     locks.clear();
     std::error_code ec;
@@ -151,22 +163,29 @@ struct Workspace {
     // until the Flutter process exits.
     Handle file(CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
                             OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr));
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(file.get(), &info) ||
+        (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) throw invalid;
     LARGE_INTEGER actual{};
     if (!GetFileSizeEx(file.get(), &actual) || actual.QuadPart != size) throw invalid;
     std::vector<BYTE> copy(size);
     DWORD read = 0;
     if (!ReadFile(file.get(), copy.data(), size, &read, nullptr) ||
         read != size || Hash(copy.data(), size) != entry.digest) throw invalid;
+    if (_wcsicmp(path.extension().c_str(), L".dll") == 0) {
+      VerifyPublisher(path, entry.dll_signer);
+    }
     locks.push_back(std::move(file));
   }
 };
 
 int Run(const fs::path& launcher, bool verify_only) {
-  VerifyPublisher(launcher);
+  VerifyPublisher(launcher, kPublisher);
   Workspace workspace;
+  workspace.LockRoot();
   for (const auto& entry : kEntries) workspace.Extract(entry);
   const auto runner = workspace.root / L"WalletWally.runtime.exe";
-  VerifyPublisher(runner);
+  VerifyPublisher(runner, kPublisher);
   if (verify_only) return 0;
 
   std::wstring args = L"\"" + runner.wstring() + L"\" \"" + launcher.wstring() + L"\"";

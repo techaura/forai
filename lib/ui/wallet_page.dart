@@ -13,6 +13,7 @@ import '../services/clipboard_service.dart';
 import '../services/file_service.dart';
 import '../services/lock_file_service.dart';
 import '../services/tree_preferences.dart';
+import 'bluetooth_keyboard_dialog.dart';
 import 'settings_dialog.dart';
 import 'language_scope.dart';
 import 'module_dialog.dart';
@@ -246,15 +247,19 @@ class _WalletPageState extends State<WalletPage> {
     final value = await showDialog<PasswordEntry>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => PasswordEditor(
-        initial: old == null ? null : PasswordEntry.read(old),
-      ),
+      builder:
+          (_) => PasswordEditor(
+            initial: old == null ? null : PasswordEntry.read(old),
+          ),
     );
     if (value == null || !mounted || widget.vault != vault) return;
     await _transfer(() async {
       final entry = value.toNode(old?.id ?? _newId('password'), previous: old);
-      final index = old == null ? parent.children.length : parent.children.indexOf(old);
-      parent.children.replaceRange(index, index + (old == null ? 0 : 1), [entry]);
+      final index =
+          old == null ? parent.children.length : parent.children.indexOf(old);
+      parent.children.replaceRange(index, index + (old == null ? 0 : 1), [
+        entry,
+      ]);
       try {
         await widget.onPersist();
         if (mounted && widget.vault == vault) _selected = entry;
@@ -387,9 +392,11 @@ class _WalletPageState extends State<WalletPage> {
 
   Future<void> _importModule([PickedGenericFile? file]) => _transfer(() async {
     final vault = widget.vault;
-    final picked = file ?? await FileService.pickModule(
-      LanguageScope.of(context).text('transfer.import'),
-    );
+    final picked =
+        file ??
+        await FileService.pickModule(
+          LanguageScope.of(context).text('transfer.import'),
+        );
     if (!mounted || picked == null || widget.vault != vault) return;
     final password = await modulePassword(context, fileName: picked.name);
     if (!mounted || password == null || widget.vault != vault) return;
@@ -516,9 +523,10 @@ class _WalletPageState extends State<WalletPage> {
             languageService.text(
               'lockFile.failed',
               parameters: {
-                'error': error is InvalidX25519KeyException
-                    ? languageService.text('lockFile.invalidRecipientKey')
-                    : error,
+                'error':
+                    error is InvalidX25519KeyException
+                        ? languageService.text('lockFile.invalidRecipientKey')
+                        : error,
               },
             ),
           ),
@@ -601,9 +609,10 @@ class _WalletPageState extends State<WalletPage> {
             languageService.text(
               'unlockFile.failed',
               parameters: {
-                'error': error is InvalidX25519KeyException
-                    ? languageService.text('unlockFile.invalidArchiveKey')
-                    : error,
+                'error':
+                    error is InvalidX25519KeyException
+                        ? languageService.text('unlockFile.invalidArchiveKey')
+                        : error,
               },
             ),
           ),
@@ -708,9 +717,10 @@ class _WalletPageState extends State<WalletPage> {
       node: selected,
       onEditPassword: _busy ? null : () => _editPassword(selected),
     );
-    final parent = selected == widget.vault.root
-        ? null
-        : _findParent(widget.vault.root, selected);
+    final parent =
+        selected == widget.vault.root
+            ? null
+            : _findParent(widget.vault.root, selected);
     final index = parent?.children.indexOf(selected) ?? -1;
     VoidCallback? reorder(int direction) {
       if (_busy ||
@@ -724,6 +734,7 @@ class _WalletPageState extends State<WalletPage> {
         () => reorderNode(parent, selected, direction, widget.onPersist),
       );
     }
+
     final toolbox = _Toolbox(
       onUp: reorder(-1),
       onDown: reorder(1),
@@ -759,6 +770,7 @@ class _WalletPageState extends State<WalletPage> {
                 child: Text(revisionLabel),
               ),
             ),
+          KeyboardSetupButton(enabled: !_busy),
           IconButton(
             tooltip: languageService.text('settings.title'),
             onPressed:
@@ -1859,9 +1871,10 @@ class _DetailsPanel extends StatelessWidget {
     final languageService = LanguageScope.of(context);
 
     final password = PasswordEntry.read(node);
-    final files = node.kind == PasswordEntry.kind
-        ? PasswordEntry.otherFiles(node)
-        : node.files;
+    final files =
+        node.kind == PasswordEntry.kind
+            ? PasswordEntry.otherFiles(node)
+            : node.files;
 
     String metadataLabel(String key) {
       final translated = languageService.text('metadataLabels.$key');
@@ -1890,7 +1903,10 @@ class _DetailsPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(nodeDisplayName(node), style: Theme.of(context).textTheme.headlineMedium),
+        Text(
+          nodeDisplayName(node),
+          style: Theme.of(context).textTheme.headlineMedium,
+        ),
         const SizedBox(height: 4),
         Text(
           node.isGroup
