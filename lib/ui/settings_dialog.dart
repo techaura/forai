@@ -26,6 +26,19 @@ class _SettingsDialog extends StatelessWidget {
     final languageService = LanguageScope.of(context);
     final settingsService = SettingsScope.of(context);
 
+    Future<void> save(Future<void> change) async {
+      try {
+        await change;
+      } catch (_) {
+        if (!context.mounted) return;
+        final messenger = ScaffoldMessenger.of(context);
+        Navigator.of(context).pop();
+        messenger.showSnackBar(
+          SnackBar(content: Text(languageService.text('settings.saveFailed'))),
+        );
+      }
+    }
+
     return AlertDialog(
       title: Text(languageService.text('settings.title')),
       content: SizedBox(
@@ -35,7 +48,7 @@ class _SettingsDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const LanguageDropdown(),
+              LanguageDropdown(onSelected: (code) => save(languageService.setLanguage(code))),
               const SizedBox(height: 12),
               Text('${languageService.productName} 1.0'),
               if (onChangePassword != null)
@@ -74,7 +87,7 @@ class _SettingsDialog extends StatelessWidget {
                 ],
                 onChanged: (seconds) async {
                   if (seconds == null) return;
-                  await settingsService.setClipboardClearSeconds(seconds);
+                  await save(settingsService.setClipboardClearSeconds(seconds));
                 },
               ),
               const SizedBox(height: 24),
@@ -99,7 +112,7 @@ class _SettingsDialog extends StatelessWidget {
                 ],
                 onChanged: (seconds) async {
                   if (seconds == null) return;
-                  await settingsService.setAutoLockSeconds(seconds);
+                  await save(settingsService.setAutoLockSeconds(seconds));
                 },
               ),
             ],

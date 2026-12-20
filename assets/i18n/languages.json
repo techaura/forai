@@ -14,6 +14,7 @@
           "label": "Sprache"
         },
         "settings": {
+          "saveFailed": "Einstellungen konnten nicht gespeichert werden. Prüfen Sie den Schreibzugriff.",
           "title": "Einstellungen",
           "clipboard": "Zwischenablage",
           "clipboardClearPolicy": "Kopierte Werte löschen",
@@ -95,12 +96,54 @@
           "masterPasswordEmpty": "Master-Passwort darf nicht leer sein.",
           "localVaultMissing": "Der lokale WalletWally-Tresor ist nicht vorhanden."
         },
+        "tree": {
+          "up": "Nach oben",
+          "down": "Nach unten"
+        },
+        "credentials": {
+          "password": "Passwort",
+          "login": "Benutzername",
+          "optional": "Benutzername (optional)",
+          "additional": "Zusätzlich",
+          "showAdditional": "Zusatztext anzeigen",
+          "hideAdditional": "Zusatztext ausblenden",
+          "length": "Passwortlänge in Zeichen",
+          "range": "12 bis 256 Zeichen eingeben.",
+          "symbols": "Sonderzeichen verwenden",
+          "required": "Pflichtfeld",
+          "invalid": "Eine Zeile ohne Steuerzeichen eingeben.",
+          "show": "Passwort anzeigen",
+          "hide": "Passwort ausblenden",
+          "edit": "Bearbeiten",
+          "paste": "Einfügen",
+          "loginPaste": "Benutzername einfügen",
+          "passwordPaste": "Passwort einfügen",
+          "pairPaste": "Beides einfügen",
+          "check": "Prüfen Sie Website und Eingabefeld vor dem Einfügen in dieses Fenster. Die Zwischenablage wird ersetzt.",
+          "hotkey": "Zum Feld wechseln und innerhalb von 30 Sekunden Strg+Umschalt+F8 drücken. Die Daten werden ins aktive Fenster eingefügt und ersetzen die Zwischenablage.",
+          "noHotkey": "Strg+Umschalt+F8 ist nicht verfügbar. Feld wählen und direkt zu WalletWally wechseln.",
+          "help": "Einfügen wählen, zum Feld wechseln und Strg+Umschalt+F8 drücken. Für beide Werte muss Tab zum Passwort führen.",
+          "field": "Passwortfeld nach Tab nicht erkannt. Passwort nicht gesendet.",
+          "stopped": "Einfügen gestoppt. Wählen Sie das Zielfeld und wechseln Sie direkt zu WalletWally."
+        },
+        "transfer": {
+          "export": "Auswahl exportieren",
+          "import": "Modul importieren",
+          "password": "Modulpasswort",
+          "newPassword": "Legen Sie ein eigenes Passwort für das verschlüsselte Modul fest.",
+          "destination": "Die Elemente werden in den Ordner Import eingefügt. Vorhandene Elemente bleiben erhalten.",
+          "exported": "Verschlüsseltes Modul exportiert.",
+          "imported": "Elemente in Import eingefügt.",
+          "invalid": "Falsches Passwort oder beschädigtes Modul. Wählen Sie eine .kwmodule-Datei.",
+          "failed": "Vorgang fehlgeschlagen. Prüfen Sie die Datei und die Zugriffsrechte.",
+          "move": "Zum Verschieben in einen Ordner ziehen"
+        },
         "wallet": {
           "operationFailed": "Vorgang fehlgeschlagen: {error}",
           "revision": "KWV2 · Rev. {revision}",
-          "importVault": "Tresor importieren",
+          "importVault": "Tresor wiederherstellen",
           "exportVault": "Tresor exportieren",
-          "importEncryptedVaultTooltip": "Verschlüsselten Tresor importieren",
+          "importEncryptedVaultTooltip": "Tresor wiederherstellen (.kwvault)",
           "exportEncryptedVaultTooltip": "Verschlüsselten Tresor exportieren",
           "lockFile": "Verschlüsseln",
           "unlockFile": "Entschlüsseln",
@@ -118,7 +161,7 @@
           "textLabel": "Text / geheime Information"
         },
         "importKey": {
-          "wrongVault": "Dies ist ein {appName}-Tresor. Verwenden Sie oben „Tresor importieren“."
+          "wrongVault": "Dies ist ein {appName}-Tresor. Verwenden Sie oben „Tresor wiederherstellen“."
         },
         "lockFile": {
           "invalidRecipientKey": "Der öffentliche X25519-Schlüssel des Empfängers ist ungültig. Wählen Sie einen anderen Schlüssel.",
@@ -173,6 +216,7 @@
           "copy": "Kopieren",
           "export": "Exportieren",
           "kinds": {
+            "password": "Passwort",
             "text": "Text",
             "file": "Datei",
             "github-ssh": "GitHub SSH",
@@ -335,6 +379,7 @@
           "label": "Language"
         },
         "settings": {
+          "saveFailed": "Could not save settings. Check that the folder is writable.",
           "title": "Settings",
           "clipboard": "Clipboard",
           "clipboardClearPolicy": "Clear copied values",
@@ -416,12 +461,54 @@
           "masterPasswordEmpty": "Master password must not be empty.",
           "localVaultMissing": "The local WalletWally vault does not exist."
         },
+        "tree": {
+          "up": "Move up",
+          "down": "Move down"
+        },
+        "credentials": {
+          "password": "Password",
+          "login": "Login",
+          "optional": "Login (optional)",
+          "additional": "Additional",
+          "showAdditional": "Show additional text",
+          "hideAdditional": "Hide additional text",
+          "length": "Password length (characters)",
+          "range": "Enter a length from 12 to 256.",
+          "symbols": "Include symbols",
+          "required": "Required field",
+          "invalid": "Use a single line without control characters.",
+          "show": "Show password",
+          "hide": "Hide password",
+          "edit": "Edit",
+          "paste": "Paste",
+          "loginPaste": "Paste login",
+          "passwordPaste": "Paste password",
+          "pairPaste": "Paste login + password",
+          "check": "Check the site and input field before you send data to this window. This replaces the clipboard.",
+          "hotkey": "Switch to the desired field and press Ctrl+Shift+F8 within 30 seconds. This pastes into the active window and replaces the clipboard.",
+          "noHotkey": "Ctrl+Shift+F8 is unavailable. Focus the desired field and switch directly back to WalletWally.",
+          "help": "Choose Paste, then switch to the field and press Ctrl+Shift+F8. For a pair, Tab must lead from login to password.",
+          "field": "Could not verify the password field after Tab. Password was not sent.",
+          "stopped": "Paste stopped. Focus the destination field and switch directly back to WalletWally."
+        },
+        "transfer": {
+          "export": "Export selection",
+          "import": "Import module",
+          "password": "Module password",
+          "newPassword": "Choose a separate password for this encrypted module.",
+          "destination": "Items will be added to Import. Existing items will be kept.",
+          "exported": "Encrypted module exported.",
+          "imported": "Items added to Import.",
+          "invalid": "Wrong password or damaged module. Choose a .kwmodule file.",
+          "failed": "Could not complete the operation. Check the file and storage access.",
+          "move": "Drag to a folder to move"
+        },
         "wallet": {
           "operationFailed": "Operation failed: {error}",
           "revision": "KWV2 · rev {revision}",
-          "importVault": "Import vault",
+          "importVault": "Restore vault",
           "exportVault": "Export vault",
-          "importEncryptedVaultTooltip": "Import encrypted vault",
+          "importEncryptedVaultTooltip": "Restore vault (.kwvault)",
           "exportEncryptedVaultTooltip": "Export encrypted vault",
           "lockFile": "Encrypt",
           "unlockFile": "Decrypt",
@@ -439,7 +526,7 @@
           "textLabel": "Text / secret"
         },
         "importKey": {
-          "wrongVault": "This is a {appName} vault. Use “Import vault” in the top bar."
+          "wrongVault": "This is a {appName} vault. Use “Restore vault” in the top bar."
         },
         "lockFile": {
           "invalidRecipientKey": "The recipient’s X25519 public key is invalid. Choose another key.",
@@ -494,6 +581,7 @@
           "copy": "Copy",
           "export": "Export",
           "kinds": {
+            "password": "Password",
             "text": "Text",
             "file": "File",
             "github-ssh": "GitHub SSH",
@@ -656,6 +744,7 @@
           "label": "Idioma"
         },
         "settings": {
+          "saveFailed": "No se pudo guardar la configuración. Comprueba los permisos de escritura.",
           "title": "Configuración",
           "clipboard": "Portapapeles",
           "clipboardClearPolicy": "Borrar valores copiados",
@@ -737,12 +826,54 @@
           "masterPasswordEmpty": "La contraseña maestra no puede estar vacía.",
           "localVaultMissing": "El almacén local de WalletWally no existe."
         },
+        "tree": {
+          "up": "Subir",
+          "down": "Bajar"
+        },
+        "credentials": {
+          "password": "Contraseña",
+          "login": "Usuario",
+          "optional": "Usuario (opcional)",
+          "additional": "Adicional",
+          "showAdditional": "Mostrar texto adicional",
+          "hideAdditional": "Ocultar texto adicional",
+          "length": "Longitud en caracteres",
+          "range": "Indica entre 12 y 256 caracteres.",
+          "symbols": "Incluir símbolos",
+          "required": "Campo obligatorio",
+          "invalid": "Usa una sola línea sin caracteres de control.",
+          "show": "Mostrar contraseña",
+          "hide": "Ocultar contraseña",
+          "edit": "Editar",
+          "paste": "Pegar",
+          "loginPaste": "Pegar usuario",
+          "passwordPaste": "Pegar contraseña",
+          "pairPaste": "Pegar usuario y contraseña",
+          "check": "Comprueba el sitio y el campo antes de enviar datos a esta ventana. Se reemplazará el portapapeles.",
+          "hotkey": "Ve al campo y pulsa Ctrl+Mayús+F8 en 30 segundos. Se pegará en la ventana activa y se reemplazará el portapapeles.",
+          "noHotkey": "Ctrl+Mayús+F8 no está disponible. Selecciona el campo y vuelve directamente a WalletWally.",
+          "help": "Elige Pegar, ve al campo y pulsa Ctrl+Mayús+F8. Para ambos valores, Tab debe pasar a la contraseña.",
+          "field": "No se detectó el campo de contraseña tras Tab. La contraseña no se envió.",
+          "stopped": "Pegado detenido. Selecciona el campo y cambia directamente a WalletWally."
+        },
+        "transfer": {
+          "export": "Exportar selección",
+          "import": "Importar módulo",
+          "password": "Contraseña del módulo",
+          "newPassword": "Crea una contraseña independiente para el módulo cifrado.",
+          "destination": "Los elementos se añadirán a la carpeta Import. Se conservarán los elementos existentes.",
+          "exported": "Módulo cifrado exportado.",
+          "imported": "Elementos añadidos a Import.",
+          "invalid": "Contraseña incorrecta o módulo dañado. Elige un archivo .kwmodule.",
+          "failed": "No se pudo completar la operación. Comprueba el archivo y los permisos.",
+          "move": "Arrastra a una carpeta para mover"
+        },
         "wallet": {
           "operationFailed": "La operación falló: {error}",
           "revision": "KWV2 · rev. {revision}",
-          "importVault": "Importar almacén",
+          "importVault": "Restaurar almacén",
           "exportVault": "Exportar almacén",
-          "importEncryptedVaultTooltip": "Importar almacén cifrado",
+          "importEncryptedVaultTooltip": "Restaurar almacén (.kwvault)",
           "exportEncryptedVaultTooltip": "Exportar almacén cifrado",
           "lockFile": "Cifrar",
           "unlockFile": "Descifrar",
@@ -760,7 +891,7 @@
           "textLabel": "Texto / secreto"
         },
         "importKey": {
-          "wrongVault": "Este es un almacén de {appName}. Usa «Importar almacén» en la barra superior."
+          "wrongVault": "Este es un almacén de {appName}. Usa «Restaurar almacén» en la barra superior."
         },
         "lockFile": {
           "invalidRecipientKey": "La clave pública X25519 del destinatario no es válida. Elige otra clave.",
@@ -815,6 +946,7 @@
           "copy": "Copiar",
           "export": "Exportar",
           "kinds": {
+            "password": "Contraseña",
             "text": "Texto",
             "file": "Archivo",
             "github-ssh": "GitHub SSH",
@@ -977,6 +1109,7 @@
           "label": "Langue"
         },
         "settings": {
+          "saveFailed": "Impossible d’enregistrer les paramètres. Vérifiez les droits d’écriture.",
           "title": "Paramètres",
           "clipboard": "Presse-papiers",
           "clipboardClearPolicy": "Effacer les valeurs copiées",
@@ -1058,12 +1191,54 @@
           "masterPasswordEmpty": "Le mot de passe maître ne doit pas être vide.",
           "localVaultMissing": "Le coffre local WalletWally n’existe pas."
         },
+        "tree": {
+          "up": "Monter",
+          "down": "Descendre"
+        },
+        "credentials": {
+          "password": "Mot de passe",
+          "login": "Identifiant",
+          "optional": "Identifiant (facultatif)",
+          "additional": "Complément",
+          "showAdditional": "Afficher le texte supplémentaire",
+          "hideAdditional": "Masquer le texte supplémentaire",
+          "length": "Longueur en caractères",
+          "range": "Saisissez de 12 à 256 caractères.",
+          "symbols": "Inclure des symboles",
+          "required": "Champ obligatoire",
+          "invalid": "Utilisez une ligne sans caractères de contrôle.",
+          "show": "Afficher le mot de passe",
+          "hide": "Masquer le mot de passe",
+          "edit": "Modifier",
+          "paste": "Coller",
+          "loginPaste": "Coller l’identifiant",
+          "passwordPaste": "Coller le mot de passe",
+          "pairPaste": "Coller les deux",
+          "check": "Vérifiez le site et le champ avant d’envoyer des données à cette fenêtre. Le presse-papiers sera remplacé.",
+          "hotkey": "Sélectionnez le champ et appuyez sur Ctrl+Maj+F8 dans les 30 secondes. Le contenu sera collé dans la fenêtre active et remplacera le presse-papiers.",
+          "noHotkey": "Ctrl+Maj+F8 indisponible. Sélectionnez le champ et revenez directement dans WalletWally.",
+          "help": "Choisissez Coller, sélectionnez le champ et appuyez sur Ctrl+Maj+F8. Pour les deux valeurs, Tab doit passer au mot de passe.",
+          "field": "Champ de mot de passe non détecté après Tab. Mot de passe non envoyé.",
+          "stopped": "Collage interrompu. Sélectionnez le champ puis revenez directement dans WalletWally."
+        },
+        "transfer": {
+          "export": "Exporter la sélection",
+          "import": "Importer un module",
+          "password": "Mot de passe du module",
+          "newPassword": "Choisissez un mot de passe distinct pour ce module chiffré.",
+          "destination": "Les éléments seront ajoutés au dossier Import. Les éléments existants seront conservés.",
+          "exported": "Module chiffré exporté.",
+          "imported": "Éléments ajoutés à Import.",
+          "invalid": "Mot de passe incorrect ou module endommagé. Choisissez un fichier .kwmodule.",
+          "failed": "Échec de l’opération. Vérifiez le fichier et les droits d’accès.",
+          "move": "Glissez dans un dossier pour déplacer"
+        },
         "wallet": {
           "operationFailed": "Échec de l’opération : {error}",
           "revision": "KWV2 · rév. {revision}",
-          "importVault": "Importer le coffre",
+          "importVault": "Restaurer le coffre",
           "exportVault": "Exporter le coffre",
-          "importEncryptedVaultTooltip": "Importer un coffre chiffré",
+          "importEncryptedVaultTooltip": "Restaurer le coffre (.kwvault)",
           "exportEncryptedVaultTooltip": "Exporter un coffre chiffré",
           "lockFile": "Chiffrer",
           "unlockFile": "Déchiffrer",
@@ -1081,7 +1256,7 @@
           "textLabel": "Texte / secret"
         },
         "importKey": {
-          "wrongVault": "Ceci est un coffre {appName}. Utilisez « Importer le coffre » dans la barre supérieure."
+          "wrongVault": "Ceci est un coffre {appName}. Utilisez « Restaurer le coffre » dans la barre supérieure."
         },
         "lockFile": {
           "invalidRecipientKey": "La clé publique X25519 du destinataire est invalide. Choisissez une autre clé.",
@@ -1136,6 +1311,7 @@
           "copy": "Copier",
           "export": "Exporter",
           "kinds": {
+            "password": "Mot de passe",
             "text": "Texte",
             "file": "Fichier",
             "github-ssh": "GitHub SSH",
@@ -1298,6 +1474,7 @@
           "label": "Мова"
         },
         "settings": {
+          "saveFailed": "Не вдалося зберегти налаштування. Перевірте доступ до папки для запису.",
           "title": "Налаштування",
           "clipboard": "Буфер обміну",
           "clipboardClearPolicy": "Очищати скопійовані значення",
@@ -1379,12 +1556,54 @@
           "masterPasswordEmpty": "Головний пароль не може бути порожнім.",
           "localVaultMissing": "Локальне сховище WalletWally не існує."
         },
+        "tree": {
+          "up": "Перемістити вгору",
+          "down": "Перемістити вниз"
+        },
+        "credentials": {
+          "password": "Пароль",
+          "login": "Логін",
+          "optional": "Логін (необов’язково)",
+          "additional": "Додатково",
+          "showAdditional": "Показати додатковий текст",
+          "hideAdditional": "Сховати додатковий текст",
+          "length": "Довжина пароля в символах",
+          "range": "Введіть довжину від 12 до 256.",
+          "symbols": "Додати спецсимволи",
+          "required": "Обов’язкове поле",
+          "invalid": "Введіть один рядок без керівних символів.",
+          "show": "Показати пароль",
+          "hide": "Сховати пароль",
+          "edit": "Редагувати",
+          "paste": "Вставити",
+          "loginPaste": "Вставити логін",
+          "passwordPaste": "Вставити пароль",
+          "pairPaste": "Вставити логін і пароль",
+          "check": "Перевірте сайт і поле перед передаванням даних у це вікно. Вміст буфера обміну буде замінено.",
+          "hotkey": "Перейдіть у потрібне поле та натисніть Ctrl+Shift+F8 протягом 30 секунд. Дані буде вставлено в активне вікно зі заміною вмісту буфера обміну.",
+          "noHotkey": "Ctrl+Shift+F8 недоступна. Виберіть потрібне поле й поверніться безпосередньо до WalletWally.",
+          "help": "Натисніть кнопку вставки, перейдіть у потрібне поле та натисніть Ctrl+Shift+F8. Для пари Tab має переводити курсор від логіна до пароля.",
+          "field": "Після Tab не вдалося підтвердити поле пароля. Пароль не передано.",
+          "stopped": "Вставку зупинено. Виберіть потрібне поле та перейдіть безпосередньо до WalletWally."
+        },
+        "transfer": {
+          "export": "Експорт вибраного",
+          "import": "Імпорт модуля",
+          "password": "Пароль модуля",
+          "newPassword": "Створіть окремий пароль для зашифрованого модуля.",
+          "destination": "Об’єкти буде додано в папку Import. Наявні об’єкти залишаться без змін.",
+          "exported": "Зашифрований модуль експортовано.",
+          "imported": "Об’єкти додано в папку Import.",
+          "invalid": "Хибний пароль або пошкоджений модуль. Виберіть файл .kwmodule.",
+          "failed": "Не вдалося завершити операцію. Перевірте файл і доступ до сховища.",
+          "move": "Перетягніть у папку, щоб перемістити"
+        },
         "wallet": {
           "operationFailed": "Операцію не виконано: {error}",
           "revision": "KWV2 · рев. {revision}",
-          "importVault": "Імпортувати сховище",
+          "importVault": "Відновити сховище",
           "exportVault": "Експортувати сховище",
-          "importEncryptedVaultTooltip": "Імпортувати зашифроване сховище",
+          "importEncryptedVaultTooltip": "Відновити сховище (.kwvault)",
           "exportEncryptedVaultTooltip": "Експортувати зашифроване сховище",
           "lockFile": "Зашифрувати",
           "unlockFile": "Розшифрувати",
@@ -1402,7 +1621,7 @@
           "textLabel": "Текст / секрет"
         },
         "importKey": {
-          "wrongVault": "Це сховище {appName}. Використовуйте «Імпортувати сховище» у верхній панелі."
+          "wrongVault": "Це сховище {appName}. Використовуйте «Відновити сховище» у верхній панелі."
         },
         "lockFile": {
           "invalidRecipientKey": "Недійсний відкритий ключ X25519 одержувача. Виберіть інший ключ.",
@@ -1457,6 +1676,7 @@
           "copy": "Копіювати",
           "export": "Експортувати",
           "kinds": {
+            "password": "Пароль",
             "text": "Текст",
             "file": "Файл",
             "github-ssh": "GitHub SSH",
@@ -1619,6 +1839,7 @@
           "label": "Lingua"
         },
         "settings": {
+          "saveFailed": "Impossibile salvare le impostazioni. Verifica i permessi di scrittura.",
           "title": "Impostazioni",
           "clipboard": "Appunti",
           "clipboardClearPolicy": "Cancella i valori copiati",
@@ -1700,12 +1921,54 @@
           "masterPasswordEmpty": "La password principale non può essere vuota.",
           "localVaultMissing": "Il vault locale WalletWally non esiste."
         },
+        "tree": {
+          "up": "Sposta su",
+          "down": "Sposta giù"
+        },
+        "credentials": {
+          "password": "Password",
+          "login": "Utente",
+          "optional": "Utente (facoltativo)",
+          "additional": "Altro",
+          "showAdditional": "Mostra testo aggiuntivo",
+          "hideAdditional": "Nascondi testo aggiuntivo",
+          "length": "Lunghezza in caratteri",
+          "range": "Inserisci da 12 a 256 caratteri.",
+          "symbols": "Includi simboli",
+          "required": "Campo obbligatorio",
+          "invalid": "Usa una sola riga senza caratteri di controllo.",
+          "show": "Mostra password",
+          "hide": "Nascondi password",
+          "edit": "Modifica",
+          "paste": "Incolla",
+          "loginPaste": "Incolla utente",
+          "passwordPaste": "Incolla password",
+          "pairPaste": "Incolla utente e password",
+          "check": "Controlla sito e campo prima di inviare dati a questa finestra. Gli appunti verranno sostituiti.",
+          "hotkey": "Passa al campo e premi Ctrl+Maiusc+F8 entro 30 secondi. I dati verranno incollati nella finestra attiva e sostituiranno gli appunti.",
+          "noHotkey": "Ctrl+Maiusc+F8 non disponibile. Seleziona il campo e torna direttamente a WalletWally.",
+          "help": "Scegli Incolla, passa al campo e premi Ctrl+Maiusc+F8. Per entrambi i valori Tab deve passare alla password.",
+          "field": "Campo password non rilevato dopo Tab. Password non inviata.",
+          "stopped": "Operazione interrotta. Seleziona il campo e passa direttamente a WalletWally."
+        },
+        "transfer": {
+          "export": "Esporta selezione",
+          "import": "Importa modulo",
+          "password": "Password del modulo",
+          "newPassword": "Scegli una password separata per il modulo cifrato.",
+          "destination": "Gli elementi verranno aggiunti alla cartella Import. Gli elementi esistenti saranno conservati.",
+          "exported": "Modulo cifrato esportato.",
+          "imported": "Elementi aggiunti a Import.",
+          "invalid": "Password errata o modulo danneggiato. Scegli un file .kwmodule.",
+          "failed": "Operazione non riuscita. Controlla il file e i permessi di accesso.",
+          "move": "Trascina in una cartella per spostare"
+        },
         "wallet": {
           "operationFailed": "Operazione non riuscita: {error}",
           "revision": "KWV2 · rev. {revision}",
-          "importVault": "Importa vault",
+          "importVault": "Ripristina vault",
           "exportVault": "Esporta vault",
-          "importEncryptedVaultTooltip": "Importa vault cifrato",
+          "importEncryptedVaultTooltip": "Ripristina vault (.kwvault)",
           "exportEncryptedVaultTooltip": "Esporta vault cifrato",
           "lockFile": "Cifra",
           "unlockFile": "Decifra",
@@ -1723,7 +1986,7 @@
           "textLabel": "Testo / segreto"
         },
         "importKey": {
-          "wrongVault": "Questo è un vault {appName}. Usa «Importa vault» nella barra superiore."
+          "wrongVault": "Questo è un vault {appName}. Usa «Ripristina vault» nella barra superiore."
         },
         "lockFile": {
           "invalidRecipientKey": "La chiave pubblica X25519 del destinatario non è valida. Scegli un’altra chiave.",
@@ -1778,6 +2041,7 @@
           "copy": "Copia",
           "export": "Esporta",
           "kinds": {
+            "password": "Password",
             "text": "Testo",
             "file": "File",
             "github-ssh": "GitHub SSH",

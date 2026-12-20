@@ -1,7 +1,15 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'app_preferences.dart';
+import 'tree_preferences.dart';
 
 class SettingsService extends ChangeNotifier {
+  final AppPreferences _preferences;
+  late final tree = TreePreferences(_preferences);
+
+  SettingsService({AppPreferences? preferences})
+    : _preferences = preferences ?? AppPreferences();
+
   static const int defaultClipboardClearSeconds = 0;
   static const int defaultAutoLockSeconds = 60;
 
@@ -32,13 +40,18 @@ class SettingsService extends ChangeNotifier {
   int get autoLockSeconds => _autoLockSeconds;
 
   Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedClipboardClearSeconds = prefs.getInt(_clipboardClearSecondsKey);
-    final savedAutoLockSeconds = prefs.getInt(_autoLockSecondsKey);
+    final savedClipboardClearSeconds = await _preferences.read<int>(
+      _clipboardClearSecondsKey,
+    );
+    final savedAutoLockSeconds = await _preferences.read<int>(
+      _autoLockSecondsKey,
+    );
 
     _clipboardClearSeconds =
         savedClipboardClearSeconds != null &&
-                clipboardClearOptionsSeconds.contains(savedClipboardClearSeconds)
+                clipboardClearOptionsSeconds.contains(
+                  savedClipboardClearSeconds,
+                )
             ? savedClipboardClearSeconds
             : defaultClipboardClearSeconds;
 
@@ -62,11 +75,8 @@ class SettingsService extends ChangeNotifier {
       return;
     }
 
+    await _preferences.write(_clipboardClearSecondsKey, seconds);
     _clipboardClearSeconds = seconds;
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_clipboardClearSecondsKey, seconds);
-
     notifyListeners();
   }
 
@@ -83,11 +93,8 @@ class SettingsService extends ChangeNotifier {
       return;
     }
 
+    await _preferences.write(_autoLockSecondsKey, seconds);
     _autoLockSeconds = seconds;
-
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_autoLockSecondsKey, seconds);
-
     notifyListeners();
   }
 }

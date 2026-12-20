@@ -1,5 +1,15 @@
 import 'dart:typed_data';
 
+/// The magic is authenticated. A transfer cannot be opened as a backup,
+/// even if the file is renamed or the first four bytes are edited.
+enum ContainerPurpose {
+  vault('KWV2'),
+  module('KWM1');
+
+  final String magic;
+  const ContainerPurpose(this.magic);
+}
+
 /// KWV2 uses little-endian integers. The entire 68-byte header is GCM AAD.
 /// 0..3 magic, 4 KDF, 5 Argon2 version, 6 lanes, 7 reserved,
 /// 8..11 memory in KiB, 12..15 passes, 16..23 revision,
@@ -7,6 +17,14 @@ import 'dart:typed_data';
 class Kwv2Container {
   static const headerLength = 68;
   static const tagLength = 16;
+  static const moduleBlockSize = 16 * 1024;
+  static const moduleLengthSize = 4;
+
+  static int moduleSize(int payloadLength) {
+    final size = headerLength + moduleLengthSize + payloadLength + tagLength;
+    return ((size + moduleBlockSize - 1) ~/ moduleBlockSize) * moduleBlockSize;
+  }
+
   static const memoryKiB = 65536;
   static const passes = 3;
   static const lanes = 4;
@@ -17,7 +35,9 @@ class Kwv2Container {
   final Uint8List cipherText;
   final Uint8List tag;
 
-  Kwv2Container._(this.header, this.cipherText, this.tag);
+  final ContainerPurpose purpose;
+
+  Kwv2Container._(this.header, this.cipherText, this.tag, this.purpose);
 
   int get revision => ByteData.sublistView(header).getUint64(16, Endian.little);
   Uint8List get vaultId => header.sublist(24, 40);
@@ -25,6 +45,7 @@ class Kwv2Container {
   Uint8List get nonce => header.sublist(56, 68);
 
   static Uint8List buildHeader({
+    ContainerPurpose purpose = ContainerPurpose.vault,
     required int revision,
     required Uint8List vaultId,
     required Uint8List salt,
@@ -37,7 +58,7 @@ class Kwv2Container {
       throw ArgumentError('Invalid KWV2 header fields');
     }
     final header = Uint8List(headerLength);
-    header.setRange(0, 4, 'KWV2'.codeUnits);
+    header.setRange(0, 4, purpose.magic.codeUnits);
     header[4] = _argon2id;
     header[5] = _argonVersion;
     header[6] = lanes;
@@ -51,10 +72,17 @@ class Kwv2Container {
     return header;
   }
 
-  factory Kwv2Container.parse(Uint8List bytes) {
+  factory Kwv2Container.parse(
+    Uint8List bytes, {
+    ContainerPurpose purpose = ContainerPurpose.vault,
+  }) {
     if (bytes.length < headerLength + tagLength ||
-        String.fromCharCodes(bytes, 0, 4) != 'KWV2') {
+        String.fromCharCodes(bytes, 0, 4) != purpose.magic) {
       throw const FormatException('Invalid KWV2 container');
+    }
+    if (purpose == ContainerPurpose.module &&
+        bytes.length % moduleBlockSize != 0) {
+      throw const FormatException('Invalid module size');
     }
     // Only the defined profile is supported. Never allocate from untrusted sizes.
     final data = ByteData.sublistView(bytes);
@@ -72,6 +100,7 @@ class Kwv2Container {
       bytes.sublist(0, headerLength),
       bytes.sublist(headerLength, end),
       bytes.sublist(end),
+      purpose,
     );
   }
 }
