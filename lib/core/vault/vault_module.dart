@@ -165,6 +165,32 @@ class VaultModule {
   }
 }
 
+/// Reorder siblings without changing the parent, IDs or descendants.
+Future<void> reorderNode(
+  VaultNode parent,
+  VaultNode node,
+  int direction,
+  Future<void> Function() persist,
+) async {
+  final siblings = parent.children;
+  final index = siblings.indexOf(node);
+  final next = index + direction;
+  if (!parent.isGroup ||
+      direction.abs() != 1 ||
+      index < 0 ||
+      next < 0 ||
+      next >= siblings.length) {
+    return;
+  }
+  siblings.insert(next, siblings.removeAt(index));
+  try {
+    await persist();
+  } catch (_) {
+    siblings.insert(index, siblings.removeAt(next));
+    rethrow;
+  }
+}
+
 bool canMoveNode(VaultNode root, VaultNode node, VaultNode destination) =>
     node != root &&
     destination.isGroup &&

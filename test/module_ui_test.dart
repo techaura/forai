@@ -79,6 +79,21 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(saves, 0);
+        expect(find.text('Work'), findsNothing);
+        await tester.tap(find.byIcon(Icons.chevron_right).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Work').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Move down'));
+        await tester.pumpAndSettle();
+        expect(vault.root.children, [home, work]);
+        expect(work.children, [item]);
+        await tester.tap(find.byTooltip('Move up'));
+        await tester.pumpAndSettle();
+        expect(vault.root.children, [work, home]);
+        expect(saves, 2);
+        await tester.tap(find.byIcon(Icons.chevron_right).first);
+        await tester.pumpAndSettle();
 
         Future<void> move(String from, String to) async {
           final start = tester.getCenter(find.text(from).first);
@@ -99,7 +114,7 @@ void main() {
         await move('Personal', 'Work');
         expect(work.children, [home]);
         expect(home.children, [item]);
-        expect(saves, 2);
+        expect(saves, 4);
       },
     );
   }

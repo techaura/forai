@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/vault/vault_module.dart';
 import '../core/vault/vault_node.dart';
+import '../services/tree_preferences.dart';
 import 'language_scope.dart';
 
 String nodeDisplayName(VaultNode node) {
@@ -13,6 +14,8 @@ String nodeDisplayName(VaultNode node) {
 
 class VaultTree extends StatefulWidget {
   final VaultNode root;
+  final String? vaultId;
+  final TreePreferences? preferences;
   final VaultNode? selected;
   final ModuleSelection? selection;
   final ValueChanged<VaultNode> onSelected;
@@ -21,6 +24,8 @@ class VaultTree extends StatefulWidget {
   const VaultTree({
     super.key,
     required this.root,
+    this.vaultId,
+    this.preferences,
     this.selected,
     this.selection,
     required this.onSelected,
@@ -34,26 +39,91 @@ class VaultTree extends StatefulWidget {
 class _VaultTreeState extends State<VaultTree> {
   final _expanded = <VaultNode, bool>{};
   EdgeDraggingAutoScroller? _scroller;
+  int _changes = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  Future<void> _restore() async {
+    final preferences = widget.preferences;
+    final id = widget.vaultId;
+    final generation = ++_changes;
+    if (preferences == null || id == null) return;
+    final groups = subtree(widget.root).where((node) => node.isGroup).toList();
+    try {
+      final open = await preferences.read(id, groups.map((node) => node.id));
+      if (!mounted || generation != _changes) return;
+      setState(() {
+        for (final node in groups) {
+          if (open.contains(node.id)) _expanded[node] = true;
+        }
+      });
+    } catch (_) {
+      _settingsError();
+    }
+  }
+
+  void _settingsError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(LanguageScope.of(context).text('settings.saveFailed')),
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    _changes++;
+    final id = widget.vaultId;
+    if (id == null) return;
+    try {
+      await widget.preferences?.save(
+        id,
+        _expanded.entries
+            .where((entry) => entry.value)
+            .map((entry) => entry.key.id),
+      );
+    } catch (_) {
+      _settingsError();
+    }
+  }
+
+  void _toggle(VaultNode node, bool open) {
+    setState(() => _expanded[node] = open);
+    _save();
+  }
 
   @override
   void didUpdateWidget(VaultTree oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.root != oldWidget.root) _expanded.clear();
+    if (widget.root != oldWidget.root || widget.vaultId != oldWidget.vaultId) {
+      _expanded.clear();
+      _restore();
+      return;
+    }
+    final before = _expanded.length;
     if (_expanded.isNotEmpty) {
       final live = subtree(widget.root).toSet();
       _expanded.removeWhere((node, _) => !live.contains(node));
     }
+    var changed = before != _expanded.length;
     if (widget.selected != null && widget.selected != oldWidget.selected) {
-      _reveal(widget.root, widget.selected!);
-    }
-  }
+      bool reveal(VaultNode current) {
+        if (current == widget.selected) return true;
+        if (!current.children.any(reveal)) return false;
+        if (_expanded[current] != true) {
+          _expanded[current] = true;
+          changed = true;
+        }
+        return true;
+      }
 
-  bool _reveal(VaultNode current, VaultNode target) {
-    if (current == target || current.children.any((n) => _reveal(n, target))) {
-      if (current.isGroup) _expanded[current] = true;
-      return true;
+      reveal(widget.root);
     }
-    return false;
+    if (changed) _save();
   }
 
   @override
@@ -126,7 +196,7 @@ class _VaultTreeState extends State<VaultTree> {
             if (node.isGroup && node.children.isNotEmpty)
               IconButton(
                 visualDensity: VisualDensity.compact,
-                onPressed: () => setState(() => _expanded[node] = !open),
+                onPressed: () => _toggle(node, !open),
                 icon: Icon(open ? Icons.expand_more : Icons.chevron_right),
               )
             else
@@ -190,7 +260,7 @@ class _VaultTreeState extends State<VaultTree> {
       onWillAcceptWithDetails:
           (details) => canMoveNode(widget.root, details.data, node),
       onAcceptWithDetails: (details) {
-        setState(() => _expanded[node] = true);
+        _toggle(node, true);
         widget.onMove!(details.data, node);
       },
       builder: (_, candidates, _) => surface(candidates.isNotEmpty),
@@ -198,7 +268,8 @@ class _VaultTreeState extends State<VaultTree> {
   }
 
   Iterable<Widget> _rows(VaultNode node, int depth) sync* {
-    final expanded = _expanded[node] ?? depth < 2;
+    // Export has an independent, temporary selection tree.
+    final expanded = _expanded[node] ?? (widget.selection != null && depth < 2);
     yield KeyedSubtree(
       key: ObjectKey(node),
       child: _row(node, depth, expanded),

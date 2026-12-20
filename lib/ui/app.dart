@@ -649,6 +649,9 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
     return Stack(
       children: [
         WalletPage(
+          key: ValueKey(_opened!.stamp.id),
+          vaultId: _opened!.stamp.id,
+          treePreferences: widget.settingsService.tree,
           vault: _opened!.vault,
           revision: _opened!.revision,
           onChangePassword: _changePassword,

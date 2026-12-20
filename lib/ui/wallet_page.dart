@@ -6,20 +6,25 @@ import 'package:flutter/material.dart';
 import '../core/crypto/key_generators.dart';
 import '../core/crypto/kwvlock.dart';
 import '../core/vault/vault.dart';
+import '../core/vault/password_entry.dart';
 import '../core/vault/vault_module.dart';
 import '../core/vault/vault_node.dart';
 import '../services/clipboard_service.dart';
 import '../services/file_service.dart';
 import '../services/lock_file_service.dart';
+import '../services/tree_preferences.dart';
 import 'settings_dialog.dart';
 import 'language_scope.dart';
 import 'module_dialog.dart';
+import 'password_entry.dart';
 import 'vault_tree.dart';
 
 enum _WalletOverflowAction { importVault, exportVault, encrypt, decrypt }
 
 class WalletPage extends StatefulWidget {
   final Vault vault;
+  final String? vaultId;
+  final TreePreferences? treePreferences;
   final int revision;
   final Future<void> Function() onChangePassword;
   final Future<void> Function() onLock;
@@ -32,6 +37,8 @@ class WalletPage extends StatefulWidget {
   const WalletPage({
     super.key,
     required this.vault,
+    this.vaultId,
+    this.treePreferences,
     required this.revision,
     required this.onChangePassword,
     required this.onLock,
@@ -229,6 +236,32 @@ class _WalletPageState extends State<WalletPage> {
     await _mutate(() async {
       _targetGroup().children.add(entry);
       _selected = entry;
+    });
+  }
+
+  Future<void> _editPassword([VaultNode? old]) async {
+    final vault = widget.vault;
+    final parent = old == null ? _targetGroup() : _findParent(vault.root, old);
+    if (parent == null || _busy) return;
+    final value = await showDialog<PasswordEntry>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PasswordEditor(
+        initial: old == null ? null : PasswordEntry.read(old),
+      ),
+    );
+    if (value == null || !mounted || widget.vault != vault) return;
+    await _transfer(() async {
+      final entry = value.toNode(old?.id ?? _newId('password'), previous: old);
+      final index = old == null ? parent.children.length : parent.children.indexOf(old);
+      parent.children.replaceRange(index, index + (old == null ? 0 : 1), [entry]);
+      try {
+        await widget.onPersist();
+        if (mounted && widget.vault == vault) _selected = entry;
+      } catch (_) {
+        parent.children.replaceRange(index, index + 1, [if (old != null) old]);
+        rethrow;
+      }
     });
   }
 
@@ -665,12 +698,37 @@ class _WalletPageState extends State<WalletPage> {
     final showActionLabels = windowWidth >= 1180;
     final tree = VaultTree(
       root: widget.vault.root,
+      vaultId: widget.vaultId,
+      preferences: widget.treePreferences,
       selected: selected,
       onSelected: (node) => setState(() => _selected = node),
       onMove: _busy ? null : _move,
     );
+    final details = _DetailsPanel(
+      node: selected,
+      onEditPassword: _busy ? null : () => _editPassword(selected),
+    );
+    final parent = selected == widget.vault.root
+        ? null
+        : _findParent(widget.vault.root, selected);
+    final index = parent?.children.indexOf(selected) ?? -1;
+    VoidCallback? reorder(int direction) {
+      if (_busy ||
+          parent == null ||
+          index < 0 ||
+          index + direction < 0 ||
+          index + direction >= parent.children.length) {
+        return null;
+      }
+      return () => _transfer(
+        () => reorderNode(parent, selected, direction, widget.onPersist),
+      );
+    }
     final toolbox = _Toolbox(
+      onUp: reorder(-1),
+      onDown: reorder(1),
       busy: _busy,
+      onAddPassword: _editPassword,
       onAddGroup: _addGroup,
       onAddKey: _addKey,
       onAddText: _addText,
@@ -871,7 +929,7 @@ class _WalletPageState extends State<WalletPage> {
                   const SizedBox(height: 8),
                   tree,
                   const SizedBox(height: 12),
-                  _DetailsPanel(node: selected),
+                  details,
                 ],
               );
             }
@@ -908,7 +966,7 @@ class _WalletPageState extends State<WalletPage> {
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(20),
-                    child: _DetailsPanel(node: selected),
+                    child: details,
                   ),
                 ),
               ],
@@ -1688,7 +1746,10 @@ class _UnlockFileDialogState extends State<_UnlockFileDialog> {
 }
 
 class _Toolbox extends StatelessWidget {
+  final VoidCallback? onUp;
+  final VoidCallback? onDown;
   final bool busy;
+  final VoidCallback onAddPassword;
   final VoidCallback onAddGroup;
   final VoidCallback onAddKey;
   final VoidCallback onAddText;
@@ -1700,7 +1761,10 @@ class _Toolbox extends StatelessWidget {
   final VoidCallback onDelete;
 
   const _Toolbox({
+    required this.onUp,
+    required this.onDown,
     required this.busy,
+    required this.onAddPassword,
     required this.onAddGroup,
     required this.onAddKey,
     required this.onAddText,
@@ -1724,6 +1788,11 @@ class _Toolbox extends StatelessWidget {
           onPressed: busy ? null : onAddGroup,
           icon: const Icon(Icons.create_new_folder, size: 18),
           label: Text(languageService.text('toolbox.group')),
+        ),
+        FilledButton.tonalIcon(
+          onPressed: busy ? null : onAddPassword,
+          icon: const Icon(Icons.password, size: 18),
+          label: Text(languageService.text('credentials.password')),
         ),
         FilledButton.tonalIcon(
           onPressed: busy ? null : onAddKey,
@@ -1753,6 +1822,16 @@ class _Toolbox extends StatelessWidget {
             foregroundColor: Theme.of(context).colorScheme.error,
           ),
         ),
+        IconButton.outlined(
+          tooltip: languageService.text('tree.up'),
+          onPressed: onUp,
+          icon: const Icon(Icons.arrow_upward, size: 18),
+        ),
+        IconButton.outlined(
+          tooltip: languageService.text('tree.down'),
+          onPressed: onDown,
+          icon: const Icon(Icons.arrow_downward, size: 18),
+        ),
         const Divider(height: 1),
         TextButton.icon(
           onPressed: busy ? null : onExportModule,
@@ -1771,12 +1850,18 @@ class _Toolbox extends StatelessWidget {
 
 class _DetailsPanel extends StatelessWidget {
   final VaultNode node;
+  final VoidCallback? onEditPassword;
 
-  const _DetailsPanel({required this.node});
+  const _DetailsPanel({required this.node, required this.onEditPassword});
 
   @override
   Widget build(BuildContext context) {
     final languageService = LanguageScope.of(context);
+
+    final password = PasswordEntry.read(node);
+    final files = node.kind == PasswordEntry.kind
+        ? PasswordEntry.otherFiles(node)
+        : node.files;
 
     String metadataLabel(String key) {
       final translated = languageService.text('metadataLabels.$key');
@@ -1816,6 +1901,14 @@ class _DetailsPanel extends StatelessWidget {
               ),
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        if (password != null) ...[
+          const SizedBox(height: 16),
+          PasswordDetails(
+            key: ObjectKey(node),
+            entry: password,
+            onEdit: onEditPassword,
+          ),
+        ],
         if (node.kind == 'github-ssh') ...[
           const SizedBox(height: 20),
           _GithubPublicKey(node: node),
@@ -1844,14 +1937,14 @@ class _DetailsPanel extends StatelessWidget {
             ),
           ),
         ],
-        if (node.files.isNotEmpty) ...[
+        if (files.isNotEmpty) ...[
           const SizedBox(height: 24),
           Text(
             languageService.text('details.files'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
-          ...node.files.map((artifact) => _ArtifactCard(artifact: artifact)),
+          ...files.map((artifact) => _ArtifactCard(artifact: artifact)),
         ],
         if (node.isGroup && node.children.isEmpty) ...[
           const SizedBox(height: 20),

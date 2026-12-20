@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 
 import 'app_preferences.dart';
+import 'tree_preferences.dart';
 
 class SettingsService extends ChangeNotifier {
   final AppPreferences _preferences;
+  late final tree = TreePreferences(_preferences);
 
   SettingsService({AppPreferences? preferences})
     : _preferences = preferences ?? AppPreferences();

@@ -96,6 +96,36 @@
           "masterPasswordEmpty": "Master-Passwort darf nicht leer sein.",
           "localVaultMissing": "Der lokale WalletWally-Tresor ist nicht vorhanden."
         },
+        "tree": {
+          "up": "Nach oben",
+          "down": "Nach unten"
+        },
+        "credentials": {
+          "password": "Passwort",
+          "login": "Benutzername",
+          "optional": "Benutzername (optional)",
+          "additional": "Zusätzlich",
+          "showAdditional": "Zusatztext anzeigen",
+          "hideAdditional": "Zusatztext ausblenden",
+          "length": "Passwortlänge in Zeichen",
+          "range": "12 bis 256 Zeichen eingeben.",
+          "symbols": "Sonderzeichen verwenden",
+          "required": "Pflichtfeld",
+          "invalid": "Eine Zeile ohne Steuerzeichen eingeben.",
+          "show": "Passwort anzeigen",
+          "hide": "Passwort ausblenden",
+          "edit": "Bearbeiten",
+          "paste": "Einfügen",
+          "loginPaste": "Benutzername einfügen",
+          "passwordPaste": "Passwort einfügen",
+          "pairPaste": "Beides einfügen",
+          "check": "Prüfen Sie Website und Eingabefeld vor dem Einfügen in dieses Fenster. Die Zwischenablage wird ersetzt.",
+          "hotkey": "Zum Feld wechseln und innerhalb von 30 Sekunden Strg+Umschalt+F8 drücken. Die Daten werden ins aktive Fenster eingefügt und ersetzen die Zwischenablage.",
+          "noHotkey": "Strg+Umschalt+F8 ist nicht verfügbar. Feld wählen und direkt zu WalletWally wechseln.",
+          "help": "Einfügen wählen, zum Feld wechseln und Strg+Umschalt+F8 drücken. Für beide Werte muss Tab zum Passwort führen.",
+          "field": "Passwortfeld nach Tab nicht erkannt. Passwort nicht gesendet.",
+          "stopped": "Einfügen gestoppt. Wählen Sie das Zielfeld und wechseln Sie direkt zu WalletWally."
+        },
         "transfer": {
           "export": "Auswahl exportieren",
           "import": "Modul importieren",
@@ -186,6 +216,7 @@
           "copy": "Kopieren",
           "export": "Exportieren",
           "kinds": {
+            "password": "Passwort",
             "text": "Text",
             "file": "Datei",
             "github-ssh": "GitHub SSH",
@@ -430,6 +461,36 @@
           "masterPasswordEmpty": "Master password must not be empty.",
           "localVaultMissing": "The local WalletWally vault does not exist."
         },
+        "tree": {
+          "up": "Move up",
+          "down": "Move down"
+        },
+        "credentials": {
+          "password": "Password",
+          "login": "Login",
+          "optional": "Login (optional)",
+          "additional": "Additional",
+          "showAdditional": "Show additional text",
+          "hideAdditional": "Hide additional text",
+          "length": "Password length (characters)",
+          "range": "Enter a length from 12 to 256.",
+          "symbols": "Include symbols",
+          "required": "Required field",
+          "invalid": "Use a single line without control characters.",
+          "show": "Show password",
+          "hide": "Hide password",
+          "edit": "Edit",
+          "paste": "Paste",
+          "loginPaste": "Paste login",
+          "passwordPaste": "Paste password",
+          "pairPaste": "Paste login + password",
+          "check": "Check the site and input field before you send data to this window. This replaces the clipboard.",
+          "hotkey": "Switch to the desired field and press Ctrl+Shift+F8 within 30 seconds. This pastes into the active window and replaces the clipboard.",
+          "noHotkey": "Ctrl+Shift+F8 is unavailable. Focus the desired field and switch directly back to WalletWally.",
+          "help": "Choose Paste, then switch to the field and press Ctrl+Shift+F8. For a pair, Tab must lead from login to password.",
+          "field": "Could not verify the password field after Tab. Password was not sent.",
+          "stopped": "Paste stopped. Focus the destination field and switch directly back to WalletWally."
+        },
         "transfer": {
           "export": "Export selection",
           "import": "Import module",
@@ -520,6 +581,7 @@
           "copy": "Copy",
           "export": "Export",
           "kinds": {
+            "password": "Password",
             "text": "Text",
             "file": "File",
             "github-ssh": "GitHub SSH",
@@ -764,6 +826,36 @@
           "masterPasswordEmpty": "La contraseña maestra no puede estar vacía.",
           "localVaultMissing": "El almacén local de WalletWally no existe."
         },
+        "tree": {
+          "up": "Subir",
+          "down": "Bajar"
+        },
+        "credentials": {
+          "password": "Contraseña",
+          "login": "Usuario",
+          "optional": "Usuario (opcional)",
+          "additional": "Adicional",
+          "showAdditional": "Mostrar texto adicional",
+          "hideAdditional": "Ocultar texto adicional",
+          "length": "Longitud en caracteres",
+          "range": "Indica entre 12 y 256 caracteres.",
+          "symbols": "Incluir símbolos",
+          "required": "Campo obligatorio",
+          "invalid": "Usa una sola línea sin caracteres de control.",
+          "show": "Mostrar contraseña",
+          "hide": "Ocultar contraseña",
+          "edit": "Editar",
+          "paste": "Pegar",
+          "loginPaste": "Pegar usuario",
+          "passwordPaste": "Pegar contraseña",
+          "pairPaste": "Pegar usuario y contraseña",
+          "check": "Comprueba el sitio y el campo antes de enviar datos a esta ventana. Se reemplazará el portapapeles.",
+          "hotkey": "Ve al campo y pulsa Ctrl+Mayús+F8 en 30 segundos. Se pegará en la ventana activa y se reemplazará el portapapeles.",
+          "noHotkey": "Ctrl+Mayús+F8 no está disponible. Selecciona el campo y vuelve directamente a WalletWally.",
+          "help": "Elige Pegar, ve al campo y pulsa Ctrl+Mayús+F8. Para ambos valores, Tab debe pasar a la contraseña.",
+          "field": "No se detectó el campo de contraseña tras Tab. La contraseña no se envió.",
+          "stopped": "Pegado detenido. Selecciona el campo y cambia directamente a WalletWally."
+        },
         "transfer": {
           "export": "Exportar selección",
           "import": "Importar módulo",
@@ -854,6 +946,7 @@
           "copy": "Copiar",
           "export": "Exportar",
           "kinds": {
+            "password": "Contraseña",
             "text": "Texto",
             "file": "Archivo",
             "github-ssh": "GitHub SSH",
@@ -1098,6 +1191,36 @@
           "masterPasswordEmpty": "Le mot de passe maître ne doit pas être vide.",
           "localVaultMissing": "Le coffre local WalletWally n’existe pas."
         },
+        "tree": {
+          "up": "Monter",
+          "down": "Descendre"
+        },
+        "credentials": {
+          "password": "Mot de passe",
+          "login": "Identifiant",
+          "optional": "Identifiant (facultatif)",
+          "additional": "Complément",
+          "showAdditional": "Afficher le texte supplémentaire",
+          "hideAdditional": "Masquer le texte supplémentaire",
+          "length": "Longueur en caractères",
+          "range": "Saisissez de 12 à 256 caractères.",
+          "symbols": "Inclure des symboles",
+          "required": "Champ obligatoire",
+          "invalid": "Utilisez une ligne sans caractères de contrôle.",
+          "show": "Afficher le mot de passe",
+          "hide": "Masquer le mot de passe",
+          "edit": "Modifier",
+          "paste": "Coller",
+          "loginPaste": "Coller l’identifiant",
+          "passwordPaste": "Coller le mot de passe",
+          "pairPaste": "Coller les deux",
+          "check": "Vérifiez le site et le champ avant d’envoyer des données à cette fenêtre. Le presse-papiers sera remplacé.",
+          "hotkey": "Sélectionnez le champ et appuyez sur Ctrl+Maj+F8 dans les 30 secondes. Le contenu sera collé dans la fenêtre active et remplacera le presse-papiers.",
+          "noHotkey": "Ctrl+Maj+F8 indisponible. Sélectionnez le champ et revenez directement dans WalletWally.",
+          "help": "Choisissez Coller, sélectionnez le champ et appuyez sur Ctrl+Maj+F8. Pour les deux valeurs, Tab doit passer au mot de passe.",
+          "field": "Champ de mot de passe non détecté après Tab. Mot de passe non envoyé.",
+          "stopped": "Collage interrompu. Sélectionnez le champ puis revenez directement dans WalletWally."
+        },
         "transfer": {
           "export": "Exporter la sélection",
           "import": "Importer un module",
@@ -1188,6 +1311,7 @@
           "copy": "Copier",
           "export": "Exporter",
           "kinds": {
+            "password": "Mot de passe",
             "text": "Texte",
             "file": "Fichier",
             "github-ssh": "GitHub SSH",
@@ -1432,6 +1556,36 @@
           "masterPasswordEmpty": "Головний пароль не може бути порожнім.",
           "localVaultMissing": "Локальне сховище WalletWally не існує."
         },
+        "tree": {
+          "up": "Перемістити вгору",
+          "down": "Перемістити вниз"
+        },
+        "credentials": {
+          "password": "Пароль",
+          "login": "Логін",
+          "optional": "Логін (необов’язково)",
+          "additional": "Додатково",
+          "showAdditional": "Показати додатковий текст",
+          "hideAdditional": "Сховати додатковий текст",
+          "length": "Довжина пароля в символах",
+          "range": "Введіть довжину від 12 до 256.",
+          "symbols": "Додати спецсимволи",
+          "required": "Обов’язкове поле",
+          "invalid": "Введіть один рядок без керівних символів.",
+          "show": "Показати пароль",
+          "hide": "Сховати пароль",
+          "edit": "Редагувати",
+          "paste": "Вставити",
+          "loginPaste": "Вставити логін",
+          "passwordPaste": "Вставити пароль",
+          "pairPaste": "Вставити логін і пароль",
+          "check": "Перевірте сайт і поле перед передаванням даних у це вікно. Вміст буфера обміну буде замінено.",
+          "hotkey": "Перейдіть у потрібне поле та натисніть Ctrl+Shift+F8 протягом 30 секунд. Дані буде вставлено в активне вікно зі заміною вмісту буфера обміну.",
+          "noHotkey": "Ctrl+Shift+F8 недоступна. Виберіть потрібне поле й поверніться безпосередньо до WalletWally.",
+          "help": "Натисніть кнопку вставки, перейдіть у потрібне поле та натисніть Ctrl+Shift+F8. Для пари Tab має переводити курсор від логіна до пароля.",
+          "field": "Після Tab не вдалося підтвердити поле пароля. Пароль не передано.",
+          "stopped": "Вставку зупинено. Виберіть потрібне поле та перейдіть безпосередньо до WalletWally."
+        },
         "transfer": {
           "export": "Експорт вибраного",
           "import": "Імпорт модуля",
@@ -1522,6 +1676,7 @@
           "copy": "Копіювати",
           "export": "Експортувати",
           "kinds": {
+            "password": "Пароль",
             "text": "Текст",
             "file": "Файл",
             "github-ssh": "GitHub SSH",
@@ -1766,6 +1921,36 @@
           "masterPasswordEmpty": "La password principale non può essere vuota.",
           "localVaultMissing": "Il vault locale WalletWally non esiste."
         },
+        "tree": {
+          "up": "Sposta su",
+          "down": "Sposta giù"
+        },
+        "credentials": {
+          "password": "Password",
+          "login": "Utente",
+          "optional": "Utente (facoltativo)",
+          "additional": "Altro",
+          "showAdditional": "Mostra testo aggiuntivo",
+          "hideAdditional": "Nascondi testo aggiuntivo",
+          "length": "Lunghezza in caratteri",
+          "range": "Inserisci da 12 a 256 caratteri.",
+          "symbols": "Includi simboli",
+          "required": "Campo obbligatorio",
+          "invalid": "Usa una sola riga senza caratteri di controllo.",
+          "show": "Mostra password",
+          "hide": "Nascondi password",
+          "edit": "Modifica",
+          "paste": "Incolla",
+          "loginPaste": "Incolla utente",
+          "passwordPaste": "Incolla password",
+          "pairPaste": "Incolla utente e password",
+          "check": "Controlla sito e campo prima di inviare dati a questa finestra. Gli appunti verranno sostituiti.",
+          "hotkey": "Passa al campo e premi Ctrl+Maiusc+F8 entro 30 secondi. I dati verranno incollati nella finestra attiva e sostituiranno gli appunti.",
+          "noHotkey": "Ctrl+Maiusc+F8 non disponibile. Seleziona il campo e torna direttamente a WalletWally.",
+          "help": "Scegli Incolla, passa al campo e premi Ctrl+Maiusc+F8. Per entrambi i valori Tab deve passare alla password.",
+          "field": "Campo password non rilevato dopo Tab. Password non inviata.",
+          "stopped": "Operazione interrotta. Seleziona il campo e passa direttamente a WalletWally."
+        },
         "transfer": {
           "export": "Esporta selezione",
           "import": "Importa modulo",
@@ -1856,6 +2041,7 @@
           "copy": "Copia",
           "export": "Esporta",
           "kinds": {
+            "password": "Password",
             "text": "Testo",
             "file": "File",
             "github-ssh": "GitHub SSH",
