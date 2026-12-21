@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/crypto/kwv2_crypto.dart';
+import 'bluetooth_keyboard_dialog.dart';
 import 'settings_dialog.dart';
 import 'language_scope.dart';
 
@@ -86,13 +87,18 @@ class _UnlockPageState extends State<UnlockPage> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: IconButton(
-                                tooltip: languageService.text('settings.title'),
-                                onPressed: () => showSettingsDialog(context),
-                                icon: const Icon(Icons.settings_outlined),
-                              ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                KeyboardSetupButton(enabled: !widget.busy),
+                                IconButton(
+                                  tooltip: languageService.text(
+                                    'settings.title',
+                                  ),
+                                  onPressed: () => showSettingsDialog(context),
+                                  icon: const Icon(Icons.settings_outlined),
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 16),
 

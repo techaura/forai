@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/vault/password_entry.dart';
+import '../services/bluetooth_keyboard.dart';
 import '../services/clipboard_service.dart';
 import '../services/system_paste.dart';
+import 'bluetooth_keyboard_dialog.dart';
 import 'language_scope.dart';
 
 class PasswordEditor extends StatefulWidget {
@@ -417,6 +419,33 @@ class _PasswordDetailsState extends State<PasswordDetails> {
                     icon: const Icon(Icons.copy, size: 18),
                     label: Text(t('common.copy')),
                   ),
+                  if (BluetoothKeyboard.supported)
+                    TextButton.icon(
+                      onPressed:
+                          busy
+                              ? null
+                              : () async {
+                                setState(() {
+                                  _sending = true;
+                                  _revealed = null;
+                                });
+                                try {
+                                  await showDialog<void>(
+                                    context: context,
+                                    barrierDismissible: false,
+                                    builder:
+                                        (_) => BluetoothKeyboardDialog(
+                                          label: label,
+                                          value: value,
+                                        ),
+                                  );
+                                } finally {
+                                  if (mounted) setState(() => _sending = false);
+                                }
+                              },
+                      icon: const Icon(Icons.keyboard, size: 18),
+                      label: Text(t('keyboard.type')),
+                    ),
                   if (action != null && SystemPaste.supported)
                     TextButton.icon(
                       onPressed: busy ? null : () => _paste(action),

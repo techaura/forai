@@ -7,6 +7,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Set only for release builds by tool/build_android_release.ps1 or CI.
+val releaseKey = providers.environmentVariable("WALLETWALLY_KEYSTORE").orNull
+    ?.let { file(it) }
+val releasePassword = providers.environmentVariable("WALLETWALLY_STORE_PASSWORD").orNull
+
 android {
     namespace = "com.steppefort.keywallet_multios"
     compileSdk = flutter.compileSdkVersion
@@ -25,9 +30,27 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = releaseKey
+            storeType = "PKCS12"
+            storePassword = releasePassword
+            keyAlias = "walletwally"
+            keyPassword = releasePassword
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(releaseKey?.isFile == true && !releasePassword.isNullOrBlank()) {
+            "WalletWally release key missing. Use tool/build_android_release.ps1 or set WALLETWALLY_KEYSTORE and WALLETWALLY_STORE_PASSWORD."
         }
     }
 }

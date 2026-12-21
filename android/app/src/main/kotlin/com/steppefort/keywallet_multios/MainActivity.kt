@@ -1,11 +1,17 @@
 package com.steppefort.keywallet_multios
 
+import android.Manifest
+import android.bluetooth.BluetoothAdapter
+import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ClipDescription
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.os.PersistableBundle
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -19,9 +25,73 @@ class MainActivity : FlutterActivity() {
 
     private var ownedClipboardFingerprint: ByteArray? = null
     private var clipboardAppWasPaused = false
+    private var keyboard: BluetoothKeyboard? = null
+    private var permissionResult: MethodChannel.Result? = null
+    private var pairingPermission = false
+    private var discoverResult: MethodChannel.Result? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(false)
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.steppefort.walletwally/keyboard",
+        ).setMethodCallHandler { call, result ->
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                result.error("unsupported", null, null)
+            } else if (call.method == "close") {
+                keyboard?.close()
+                permissionResult?.error("stopped", null, null)
+                permissionResult = null
+                discoverResult?.error("stopped", null, null)
+                discoverResult = null
+                result.success(null)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED ||
+                    (call.method == "prepare" && checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) !=
+                        PackageManager.PERMISSION_GRANTED))
+            ) {
+                if ((call.method == "devices" || call.method == "prepare") && permissionResult == null) {
+                    permissionResult = result
+                    pairingPermission = call.method == "prepare"
+                    val permissions = if (pairingPermission) {
+                        arrayOf(Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE)
+                    } else arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
+                    requestPermissions(permissions, 5142)
+                } else {
+                    result.error("permission", null, null)
+                }
+            } else if (call.method == "discover") {
+                if (discoverResult != null || keyboard?.pairing != true) {
+                    result.error("registration", null, null)
+                    return@setMethodCallHandler
+                }
+                try {
+                    if (call.argument<Boolean>("rename") == true && keyboard?.rename() != true) {
+                        result.error("renameFailed", null, null)
+                        return@setMethodCallHandler
+                    }
+                    discoverResult = result
+                    val intent = Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                        .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120)
+                    startActivityForResult(intent, 5143)
+                } catch (_: RuntimeException) {
+                    discoverResult = null
+                    result.error("visibility", null, null)
+                }
+            } else {
+                val service = keyboard ?: BluetoothKeyboard(this).also { keyboard = it }
+                service.handle(call, result)
+            }
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -95,16 +165,59 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 5142 || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val result = permissionResult ?: return
+        permissionResult = null
+        if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+            val service = keyboard ?: BluetoothKeyboard(this).also { keyboard = it }
+            if (pairingPermission) service.prepare(result) else service.devices(result)
+        } else {
+            result.error("permission", null, null)
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 5143) return
+        val result = discoverResult ?: return
+        discoverResult = null
+        if (resultCode > 0) result.success(resultCode) else result.error("visibility", null, null)
+    }
+
+    override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) keyboard?.close()
+        permissionResult?.error("stopped", null, null)
+        permissionResult = null
+        discoverResult?.error("stopped", null, null)
+        discoverResult = null
+        super.onDestroy()
+    }
+
     override fun onPause() {
+        // Android's discoverability and pairing prompts pause the Activity.
+        // Keep only an unselected HID listener. Never continue typing here.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && keyboard?.pairing != true) {
+            keyboard?.close()
+        }
         if (ownedClipboardFingerprint != null) {
             clipboardAppWasPaused = true
         }
         super.onPause()
     }
 
+    override fun onStop() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) keyboard?.close()
+        super.onStop()
+    }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
 
+        if (!hasFocus && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) keyboard?.stopTyping()
         if (!hasFocus || !clipboardAppWasPaused) {
             return
         }

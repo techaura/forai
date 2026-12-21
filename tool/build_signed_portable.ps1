@@ -70,6 +70,32 @@ try {
     $payload.Remove('WalletWally.exe')
     $payload['WalletWally.runtime.exe'] = $runner
     $pin = ConvertTo-Digest ($cert.GetCertHashString('SHA256'))
+    $dllPins = @{}
+    foreach ($name in @($payload.Keys)) {
+        if ($name -notlike '*.dll') { continue }
+        $source = $payload[$name]
+        if ($name -in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
+            # Keep the redistributable intact. Require its embedded signature,
+            # even on a build host that also has a matching Windows catalog.
+            & $signTool verify /pa $source
+            if ($LASTEXITCODE -ne 0) { throw "Invalid runtime signature: $name" }
+            $vendor = [Security.Cryptography.X509Certificates.X509Certificate]::CreateFromSignedFile($source)
+            try {
+                if ($vendor.Subject -notmatch '(^|,\s*)O=Microsoft Corporation(,|$)') {
+                    throw "Unexpected runtime publisher: $name"
+                }
+                $dllPins[$name] = ConvertTo-Digest ($vendor.GetCertHashString('SHA256'))
+            } finally {
+                $vendor.Dispose()
+            }
+        } else {
+            $copy = Join-Path $work $name
+            Copy-Item -LiteralPath $source -Destination $copy -Force
+            Invoke-WalletSigning $copy
+            $payload[$name] = $copy
+            $dllPins[$name] = $pin
+        }
+    }
     $manifest = @(
         "constexpr Digest kPublisher = $pin;"
         "constexpr bool kTestCertificate = $($TestSignature.IsPresent.ToString().ToLowerInvariant());"
@@ -83,7 +109,8 @@ try {
         }
         $file = $payload[$name].Replace('\', '/')
         $digest = ConvertTo-Digest (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
-        $manifest += '  {' + $id + ', L"' + $name + '", ' + $digest + '},'
+        $signer = if ($dllPins.ContainsKey($name)) { ', ' + $dllPins[$name] } else { '' }
+        $manifest += '  {' + $id + ', L"' + $name + '", ' + $digest + $signer + '},'
         $resources += "$id RCDATA `"$file`""
         $id++
     }
