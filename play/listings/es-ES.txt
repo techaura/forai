@@ -1,0 +1,9 @@
+WalletWally
+
+Guarda contraseñas, claves y archivos sin conexión, sin cuenta ni rastreo.
+
+WalletWally guarda nombres de usuario, contraseñas, textos de recuperación, claves y archivos en un almacén cifrado en Android. Funciona sin internet, publicidad, analíticas ni sincronización en la nube. Steppefort Labs no puede acceder al almacén ni restablecer la contraseña maestra.
+
+Organiza carpetas, genera contraseñas de 12 a 256 caracteres, copia campos y configura el bloqueo automático. Con un teléfono compatible puedes escribir por Bluetooth en un ordenador vinculado. Comprueba primero la ventana activa.
+
+Importa elementos y carpetas con un paquete cifrado. Restaurar una copia completa sustituye el almacén. Guarda una copia de seguridad antes de desinstalar. Los archivos exportados por separado pueden quedar sin cifrar.

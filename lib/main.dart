@@ -14,6 +14,11 @@ import 'ui/app.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
+  final reviewRemoval =
+      Platform.isWindows &&
+      arguments.length == 2 &&
+      arguments.first == '--installed' &&
+      arguments.last == '--review-vault-removal';
 
   final AppPreferences preferences;
   try {
@@ -21,7 +26,7 @@ Future<void> main(List<String> arguments) async {
         Platform.isWindows
             ? await AppPreferences.forWindowsExecutable(
               File(Platform.resolvedExecutable),
-              arguments: arguments,
+              arguments: reviewRemoval ? const ['--installed'] : arguments,
             )
             : AppPreferences();
   } on IOException {
@@ -36,7 +41,7 @@ Future<void> main(List<String> arguments) async {
     return;
   }
 
-  if (Platform.isWindows && !preferences.isPortable) {
+  if (Platform.isWindows && !preferences.isPortable && !reviewRemoval) {
     await migrateWindowsPreferences(await getApplicationSupportDirectory());
   }
 
@@ -44,15 +49,19 @@ Future<void> main(List<String> arguments) async {
   final settingsService = SettingsService(preferences: preferences);
 
   await languageService.load();
-  await settingsService.load();
-
-  ClipboardService.initialize(settingsService);
+  if (!reviewRemoval) {
+    await settingsService.load();
+    ClipboardService.initialize(settingsService);
+  }
 
   runApp(
     WalletWallyApp(
+      reviewRemovalOnly: reviewRemoval,
       repository: VaultRepository(
         directory: preferences.portableDirectory,
-        store: DeviceRevisionStore(portable: preferences.isPortable),
+        store: DeviceRevisionStore(
+          portableDirectory: preferences.portableDirectory,
+        ),
       ),
       languageService: languageService,
       settingsService: settingsService,

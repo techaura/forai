@@ -1,0 +1,9 @@
+WalletWally
+
+Cassaforte offline per password, chiavi e file senza account né tracciamento.
+
+WalletWally cifra nomi utente, password, testi di recupero, chiavi e file sul dispositivo Android. Funziona senza internet, pubblicità, analisi o sincronizzazione cloud. Steppefort Labs non può accedere alla cassaforte né reimpostare la password principale.
+
+Organizza le cartelle, genera password da 12 a 256 caratteri, copia i singoli campi e configura il blocco automatico. Con un telefono compatibile puoi digitare via Bluetooth su un computer associato. Verifica prima la finestra attiva.
+
+Importa elementi e cartelle con un pacchetto cifrato. Il ripristino completo sostituisce la cassaforte. Conserva un backup prima di disinstallare l’app. I file esportati singolarmente possono essere in chiaro.

@@ -2,6 +2,11 @@ typedef ExternalUiActivityChanged = void Function(bool isActive);
 
 class ExternalUiGuard {
   static int _depth = 0;
+  static int _generation = 0;
+
+  static int get generation => _generation;
+
+  static void invalidate() => _generation++;
   static final Set<ExternalUiActivityChanged> _listeners =
       <ExternalUiActivityChanged>{};
 
@@ -15,15 +20,19 @@ class ExternalUiGuard {
     _listeners.remove(listener);
   }
 
-  static Future<T> run<T>(Future<T> Function() action) async {
+  static Future<T?> run<T>(Future<T?> Function() action) async {
+    final generation = _generation;
     _depth++;
     if (_depth == 1) _notify();
+    T? value;
     try {
-      return await action();
+      if (generation == _generation) value = await action();
     } finally {
-      if (_depth > 0) _depth--;
+      _depth--;
       if (_depth == 0) _notify();
     }
+    // The listener checks the elapsed time even if timers were suspended.
+    return generation == _generation ? value : null;
   }
 
   static void _notify() {

@@ -2,20 +2,20 @@
 
 ## Вступление для нового чата
 
-> Продолжаем WalletWally в `D:\proj\Flutter\keywallet_multios`, ветка `MOBILE_v1.0_testing`. Прочитай `PROJECT_PASSPORT.md`, сверь ветку и рабочее дерево. Общаемся по-русски. База — Flutter/Dart, Windows x64 Portable и Android. В версии 1.1.2 Bluetooth-клавиатура работает на Motorola и Xiaomi. Следующий шаг — внешние убежища. Нужно открывать и редактировать выбранный файл прямо на носителе, не заменяя локальное убежище. Сохрани существующие восстановление, перенос записей и защиту от отката. Коммиты делаю сам.
+> Продолжаем WalletWally в `D:\proj\Flutter\keywallet_multios`, ветка `Security-Audet-#2---stend`. Сверь ветку и рабочее дерево. Общаемся по-русски. База — Flutter/Dart, Windows x64 и Android. Состав бесплатной версии и порядок публикации зафиксированы в [FREE_RELEASE.md](FREE_RELEASE.md). Текущий этап — выпуск в Google Play и Microsoft Store. Внешние убежища остаются отдельным будущим этапом. Коммиты делаю сам.
 
 ## Контрольная точка
 
-**1.1.2+4 · `c0e5a08` · Keyboard is done first time.** До обновления документации рабочее дерево было чистым. Последний прогон — 79 тестов прошли, `flutter analyze --no-pub` без замечаний. Открытых блокирующих дефектов нет. Подробности по SEC-1–SEC-5, подписи и проверкам собраны в [SECURITY_ROADMAP.md](SECURITY_ROADMAP.md).
+**WalletWally Free 1.1.3+5.** Кандидат на публикацию после исправлений SEC-6, SEC-8, SEC-9 и SEC-13. Прошли 94 теста, анализатор без замечаний. Установщик Windows пока имеет тестовую подпись. Открытые проверки и задачи перечислены в [SECURITY_ROADMAP.md](SECURITY_ROADMAP.md).
 
 | Операция | Что происходит |
 |---|---|
-| Локальное убежище | Android хранит `vault.kwvault` в закрытой папке приложения. Windows Portable хранит его в `userdata` рядом с EXE. |
+| Локальное убежище | Android хранит `vault.kwvault` в закрытой папке приложения, обычная Windows в профиле пользователя, Portable в `userdata` рядом с EXE. |
 | Восстановить `.kwvault` | Полная копия заменяет локальное убежище с предусмотренными проверками и подтверждениями. |
 | Импортировать `.kwmodule` | Выбранные записи и папки добавляются в `Import` с сохранением структуры. У модуля отдельный пароль, размер кратен 16 КиБ. |
 | Открыть внешнее убежище | Следующая функция. Изменения должны сохраняться в выбранный файл. Локальное убежище остаётся на месте. |
 
-**Защита.** KWV2 использует Argon2id и AES-256-GCM. Мастер-пароль от 15 символов. Сохранена миграция KWV1. История ревизий привязана к устройству. В Android отключено системное резервное копирование, окно защищено `FLAG_SECURE`. Загрузчик Windows проверяет подписи EXE и DLL, хэши содержимого и удерживает файлы от изменения.
+**Защита.** KWV2 использует Argon2id и AES-256-GCM. Мастер-пароль от 15 символов. Сохранена миграция KWV1. Обычная Windows хранит метки ревизий в Credential Manager. В Portable они переносятся вместе с убежищем, поэтому откат всей папки не обнаруживается. В Android отключено системное резервное копирование, окно защищено `FLAG_SECURE`. Оба загрузчика из установщика Windows проверяют подписи EXE и DLL, хэши содержимого и удерживают файлы от изменения.
 
 **Проверено вручную.** Windows Portable запускался с флешки. На Android проверены смена пароля и восстановление с FAT32. Steppefort Bluetooth Keyboard передаёт `Ab3@-_.!?` с moto g06 (Android 15) и Xiaomi Redmi Note 14 Pro (HyperOS 3.0.303.0, Android 16). Для первой пары откройте Bluetooth в WalletWally до поиска в Windows. Режим Alt + NumPad требует Num Lock. Значок смартфона в Windows совместим с работающим HID.
 
@@ -33,9 +33,10 @@
 flutter pub get
 flutter analyze --no-pub
 flutter test --no-pub
-pwsh -NoProfile -File tool/build_android_release.ps1
-pwsh -NoProfile -File tool/build_signed_portable.ps1 -TestSignature
+pwsh -NoProfile -File tool/build_android_release.ps1 -PlayBundle
+pwsh -NoProfile -File tool/build_signed_portable.ps1 -TestSignature -Installer
 pwsh -NoProfile -File tool/test_signed_portable.ps1
+pwsh -NoProfile -File tool/test_windows_installer.ps1
 ```
 
 - Android — `build/app/outputs/flutter-apk/app-release.apk`. Сохранённая сборка — `WalletWally-1.1.2.apk` там же. Ключ WalletWally и пароль под защитой DPAPI хранятся вне Git. Для обновлений нужен тот же ключ.

@@ -20,12 +20,13 @@ class RevisionStoreException implements Exception {
 abstract interface class RevisionStore {
   Future<VaultStamp?> read([String? id]);
   Future<void> write(VaultStamp stamp, {bool history = false});
+  Future<void> forgetActive();
 }
 
 class DeviceRevisionStore implements RevisionStore {
-  final bool portable;
+  final Directory? portableDirectory;
 
-  DeviceRevisionStore({this.portable = false});
+  DeviceRevisionStore({this.portableDirectory});
 
   static const _storage = FlutterSecureStorage(
     aOptions: AndroidOptions(
@@ -34,9 +35,27 @@ class DeviceRevisionStore implements RevisionStore {
     ),
   );
 
-  String _name(String? id) {
-    final namespace = portable ? 'WalletWally.Portable' : 'WalletWally';
-    return 'com.steppefort.$namespace.v1.${id ?? 'active'}';
+  String _name(String? id) => 'com.steppefort.WalletWally.v1.${id ?? 'active'}';
+
+  // Portable metadata travels with the vault. It detects a stale vault file
+  // but cannot detect rollback of the entire medium. VaultFiles holds the lock.
+  File _portableFile(String? id) {
+    var name = 'active';
+    if (id != null) {
+      final bytes = base64Url.decode(id);
+      if (bytes.length != 16) throw const RevisionStoreException();
+      name = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    }
+    return File.fromUri(portableDirectory!.uri.resolve('revision-$name.json'));
+  }
+
+  Future<String?> _readPortable(String? id) async {
+    final file = _portableFile(id);
+    if (await FileSystemEntity.type(file.path, followLinks: false) ==
+        FileSystemEntityType.notFound) {
+      return null;
+    }
+    return file.readAsString();
   }
 
   @override
@@ -44,7 +63,9 @@ class DeviceRevisionStore implements RevisionStore {
     try {
       final name = _name(id);
       final raw =
-          Platform.isWindows
+          portableDirectory != null
+              ? await _readPortable(id)
+              : Platform.isWindows
               ? _readCredential(name)
               : await _storage.read(key: name);
       if (raw == null) return null;
@@ -76,13 +97,48 @@ class DeviceRevisionStore implements RevisionStore {
       'digest': stamp.digest,
     });
     try {
-      if (Platform.isWindows) {
+      if (portableDirectory != null) {
+        final file = _portableFile(history ? stamp.id : null);
+        final pending = File('${file.path}.tmp');
+        await pending.writeAsString(raw, flush: true);
+        if (await pending.readAsString() != raw) {
+          throw const RevisionStoreException();
+        }
+        await pending.rename(file.path);
+      } else if (Platform.isWindows) {
         _writeCredential(name, raw);
       } else {
         await _storage.write(key: name, value: raw);
       }
     } catch (_) {
       throw const RevisionStoreException();
+    }
+  }
+
+  @override
+  Future<void> forgetActive() async {
+    // Keep the rollback history of unrelated imported vaults.
+    final active = await read();
+    for (final id in <String?>[if (active != null) active.id, null]) {
+      if (portableDirectory != null) {
+        final marker = _portableFile(id);
+        for (final file in [marker, File('${marker.path}.tmp')]) {
+          if (await file.exists()) await file.delete();
+        }
+      } else if (Platform.isWindows) {
+        using((arena) {
+          final result = win.CredDelete(
+            _name(id).toPcwstr(allocator: arena),
+            win.CRED_TYPE_GENERIC,
+          );
+          if (!result.value && result.error != win.ERROR_NOT_FOUND) {
+            throw const RevisionStoreException();
+          }
+        });
+      } else {
+        await _storage.delete(key: _name(id));
+      }
+      if (await read(id) != null) throw const RevisionStoreException();
     }
   }
 

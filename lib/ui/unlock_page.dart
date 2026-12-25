@@ -11,7 +11,7 @@ class UnlockPage extends StatefulWidget {
   final String? error;
   final Future<void> Function(String password) onUnlock;
   final Future<void> Function(String password) onCreate;
-  final Future<void> Function(String password) onImport;
+  final Future<void> Function() onImport;
 
   const UnlockPage({
     super.key,
@@ -32,9 +32,38 @@ class _UnlockPageState extends State<UnlockPage> {
   final _confirmation = TextEditingController();
   String? _validationError;
   bool _obscure = true;
+  int _inputEpoch = 0;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (state != AppLifecycleState.resumed) _clearInput();
+      },
+    );
+  }
+
+  void _clearInput() {
+    _password.clear();
+    _confirmation.clear();
+    setState(() {
+      _inputEpoch++;
+      _obscure = true;
+      _validationError = null;
+    });
+  }
+
+  Future<void> _submitTo(Future<void> Function(String) action) {
+    final value = _password.text;
+    _clearInput();
+    return action(value);
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _password.dispose();
     _confirmation.dispose();
     super.dispose();
@@ -44,7 +73,7 @@ class _UnlockPageState extends State<UnlockPage> {
     if (widget.busy) return;
 
     if (widget.hasVault) {
-      await widget.onUnlock(_password.text);
+      await _submitTo(widget.onUnlock);
     } else {
       if (!MasterPassword.accepts(_password.text)) {
         setState(() => _validationError = 'vault.passwordRule');
@@ -54,8 +83,7 @@ class _UnlockPageState extends State<UnlockPage> {
         setState(() => _validationError = 'vault.passwordMismatch');
         return;
       }
-      setState(() => _validationError = null);
-      await widget.onCreate(_password.text);
+      await _submitTo(widget.onCreate);
     }
   }
 
@@ -124,6 +152,7 @@ class _UnlockPageState extends State<UnlockPage> {
                             const SizedBox(height: 20),
 
                             TextField(
+                              key: ValueKey(('password', _inputEpoch)),
                               controller: _password,
                               enabled: !widget.busy,
                               autocorrect: false,
@@ -164,6 +193,7 @@ class _UnlockPageState extends State<UnlockPage> {
                             if (!widget.hasVault) ...[
                               const SizedBox(height: 12),
                               TextField(
+                                key: ValueKey(('confirmation', _inputEpoch)),
                                 controller: _confirmation,
                                 enabled: !widget.busy,
                                 obscureText: true,
@@ -210,11 +240,9 @@ class _UnlockPageState extends State<UnlockPage> {
                                   onPressed:
                                       widget.busy
                                           ? null
-                                          : () {
-                                            setState(
-                                              () => _validationError = null,
-                                            );
-                                            widget.onImport(_password.text);
+                                          : () async {
+                                            _clearInput();
+                                            await widget.onImport();
                                           },
                                   icon: const Icon(Icons.file_open),
                                   label: Text(

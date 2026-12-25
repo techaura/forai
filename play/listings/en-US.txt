@@ -1,0 +1,12 @@
+WalletWally
+
+An offline vault for passwords, keys and files. No account or tracking.
+
+Keep logins, passwords, recovery notes, keys and files in an encrypted vault on your Android device. WalletWally works offline. No sign-up, ads, analytics or cloud sync. Steppefort Labs cannot read your vault or reset your master password.
+
+• Organize entries in folders and generate passwords from 12 to 256 characters.
+• Copy individual fields, set a clipboard timeout and choose when the vault locks.
+• On compatible Android phones, use Bluetooth to type a selected field on a paired computer. Check the active window first.
+• Save an encrypted backup or move selected entries and folders in an encrypted package. Importing a package preserves the existing vault. Restoring a full backup replaces it.
+
+Keep an encrypted backup somewhere safe before clearing app data or uninstalling. You choose where exports go. Individual files saved outside the vault may be unencrypted.

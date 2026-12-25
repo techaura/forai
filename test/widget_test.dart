@@ -17,14 +17,14 @@ import 'package:keywallet_multios/ui/unlock_page.dart';
 
 void main() {
   testWidgets(
-    'creation requires confirmation while legacy import accepts a short password',
+    'creation requires confirmation and restore discards the login input',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
       final service = LanguageService();
       await tester.runAsync(service.load);
       await service.setLanguage('en');
       String? created;
-      String? imported;
+      var importRequested = false;
       await tester.pumpWidget(
         LanguageScope(
           service: service,
@@ -37,8 +37,8 @@ void main() {
                 created = value;
               },
               onUnlock: (_) async => fail('Unexpected unlock'),
-              onImport: (value) async {
-                imported = value;
+              onImport: () async {
+                importRequested = true;
               },
             ),
           ),
@@ -50,7 +50,8 @@ void main() {
       await tester.pump();
       expect(created, isNull);
       await tester.tap(find.text('Import .kwvault'));
-      expect(imported, 'old');
+      expect(importRequested, isTrue);
+      expect(tester.widget<TextField>(fields.first).controller!.text, isEmpty);
       const phrase = 'forest lake snow river';
       await tester.enterText(fields.first, phrase);
       await tester.tap(find.text('Create'));
@@ -60,6 +61,9 @@ void main() {
       await tester.enterText(fields.last, phrase);
       await tester.tap(find.text('Create'));
       expect(created, phrase);
+      for (final field in tester.widgetList<TextField>(fields)) {
+        expect(field.controller!.text, isEmpty);
+      }
     },
   );
 

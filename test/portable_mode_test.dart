@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keywallet_multios/core/vault/revision_store.dart';
 import 'package:keywallet_multios/core/vault/vault_repository.dart';
 import 'package:keywallet_multios/services/app_preferences.dart';
 import 'package:keywallet_multios/services/language_service.dart';
@@ -30,6 +31,21 @@ void main() {
     flag = File('${bundle.path}/portable.flag');
     settings = File('${bundle.path}/userdata/settings.json');
   });
+
+  test(
+    'installed launcher uses the profile even next to portable data',
+    () async {
+      final runner = File('${root.path}/temporary/WalletWally.runtime.exe');
+      await flag.create();
+      final prefs = await AppPreferences.forWindowsExecutable(
+        runner,
+        arguments: ['--installed'],
+      );
+      expect(prefs.isPortable, isFalse);
+      expect(await prefs.read<int>('auto_lock_seconds'), 3600);
+      expect(await settings.exists(), isFalse);
+    },
+  );
 
   test('signed bundle keeps userdata beside the outer executable', () async {
     final runner = File('${root.path}/temporary/WalletWally.runtime.exe');
@@ -101,12 +117,14 @@ void main() {
   );
 
   test(
-    'moving the folder carries settings and vault, device history stays local',
+    'moving the folder carries settings, vault and local revision checks',
     () async {
       await flag.create();
       final prefs = await AppPreferences.forWindowsExecutable(executable);
       await prefs.write('language_code', 'fr');
-      final firstDevice = TestRevisionStore();
+      final firstDevice = DeviceRevisionStore(
+        portableDirectory: prefs.portableDirectory,
+      );
       final repo = VaultRepository(
         directory: prefs.portableDirectory,
         store: firstDevice,
@@ -123,7 +141,9 @@ void main() {
         File('${moved.path}/WalletWally.exe'),
       );
       expect(await relocated.read<String>('language_code'), 'fr');
-      final secondDevice = TestRevisionStore();
+      final secondDevice = DeviceRevisionStore(
+        portableDirectory: relocated.portableDirectory,
+      );
       final other = VaultRepository(
         directory: relocated.portableDirectory,
         store: secondDevice,
@@ -132,10 +152,10 @@ void main() {
           (await other.open(
             password: password,
             requestMigration: () async => fail('Unexpected migration'),
-            confirm: (reason, _, _) async => reason == VaultReview.unverified,
+            confirm: unexpectedReview,
           ))!;
       expect(accepted.vault.root.name, 'portable test');
-      expect(secondDevice.active, saved.stamp);
+      expect(await secondDevice.read(), saved.stamp);
       accepted.key.destroy();
       await File('${moved.path}/userdata/vault.kwvault').writeAsBytes(oldCopy);
       final cancelled = await other.open(
@@ -147,7 +167,16 @@ void main() {
         },
       );
       expect(cancelled, isNull);
-      expect(secondDevice.active, saved.stamp);
+      expect(await secondDevice.read(), saved.stamp);
+      await secondDevice.write(opened.stamp, history: true);
+      expect(await secondDevice.read(opened.stamp.id), opened.stamp);
+      expect(await secondDevice.read(), saved.stamp);
+      final active = File('${moved.path}/userdata/revision-active.json');
+      await active.writeAsString('invalid');
+      await expectLater(
+        secondDevice.read(),
+        throwsA(isA<RevisionStoreException>()),
+      );
     },
   );
 

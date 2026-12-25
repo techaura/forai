@@ -179,7 +179,7 @@ struct Workspace {
   }
 };
 
-int Run(const fs::path& launcher, bool verify_only) {
+int Run(const fs::path& launcher, bool verify_only, [[maybe_unused]] bool review_removal) {
   VerifyPublisher(launcher, kPublisher);
   Workspace workspace;
   workspace.LockRoot();
@@ -188,7 +188,13 @@ int Run(const fs::path& launcher, bool verify_only) {
   VerifyPublisher(runner, kPublisher);
   if (verify_only) return 0;
 
-  std::wstring args = L"\"" + runner.wstring() + L"\" \"" + launcher.wstring() + L"\"";
+  std::wstring args = L"\"" + runner.wstring() + L"\" ";
+#ifdef WALLET_INSTALLED
+  args += L"--installed";
+  if (review_removal) args += L" --review-vault-removal";
+#else
+  args += L"\"" + launcher.wstring() + L"\"";
+#endif
   STARTUPINFOW startup{};
   startup.cb = sizeof(startup);
   PROCESS_INFORMATION info{};
@@ -213,7 +219,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR command, int) {
     wchar_t path[32768]{};
     const DWORD length = GetModuleFileNameW(nullptr, path, 32768);
     if (!length || length >= 32768) throw error;
-    return Run(path, verify_only);
+    return Run(path, verify_only, wcscmp(command, L"--review-vault-removal") == 0);
   } catch (const Failure& failure) {
     error = failure;
   } catch (...) {

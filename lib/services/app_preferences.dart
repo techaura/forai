@@ -17,11 +17,14 @@ class AppPreferences {
     File executable, {
     List<String> arguments = const [],
   }) async {
-    // The signed launcher passes its own absolute path. The Flutter runner
-    // lives in a temporary directory, which must never contain user data.
+    // The signed launchers supply a fixed mode, ignoring external arguments.
+    // The temporary runner directory must never contain user data.
     final Uri folder;
     if (executable.uri.pathSegments.last.toLowerCase() ==
         'walletwally.runtime.exe') {
+      if (arguments.length == 1 && arguments.single == '--installed') {
+        return AppPreferences();
+      }
       if (arguments.length != 1 || !File(arguments.single).isAbsolute) {
         throw const FileSystemException('Missing portable launcher path');
       }

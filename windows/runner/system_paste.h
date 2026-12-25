@@ -17,7 +17,8 @@ class SystemPaste {
               std::unique_ptr<flutter::MethodResult<Value>> result);
   bool SameTarget() const;
   bool Ready() const;
-  bool WriteClipboard(const std::string& value);
+  bool WriteClipboard(const std::string& value, DWORD& sequence, bool manual);
+  bool ClearOwned(DWORD sequence);
   bool Finish();
   void EndHotkey(bool triggered);
   bool Capture(HWND window);

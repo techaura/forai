@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/language_service.dart';
@@ -9,17 +10,20 @@ import 'settings_scope.dart';
 Future<void> showSettingsDialog(
   BuildContext context, {
   Future<void> Function()? onChangePassword,
+  Future<void> Function()? onRemoveVault,
 }) {
   return showDialog<void>(
     context: context,
-    builder: (dialogContext) => _SettingsDialog(onChangePassword),
+    builder:
+        (dialogContext) => _SettingsDialog(onChangePassword, onRemoveVault),
   );
 }
 
 class _SettingsDialog extends StatelessWidget {
   final Future<void> Function()? onChangePassword;
 
-  const _SettingsDialog(this.onChangePassword);
+  final Future<void> Function()? onRemoveVault;
+  const _SettingsDialog(this.onChangePassword, this.onRemoveVault);
 
   @override
   Widget build(BuildContext context) {
@@ -48,9 +52,40 @@ class _SettingsDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LanguageDropdown(onSelected: (code) => save(languageService.setLanguage(code))),
+              LanguageDropdown(
+                onSelected: (code) => save(languageService.setLanguage(code)),
+              ),
               const SizedBox(height: 12),
-              Text('${languageService.productName} 1.0'),
+              Text('${languageService.productName} Free 1.1.4'),
+              if (defaultTargetPlatform == TargetPlatform.android)
+                TextButton.icon(
+                  icon: const Icon(Icons.privacy_tip_outlined),
+                  label: Text(languageService.text('privacy.title')),
+                  onPressed:
+                      () => showDialog<void>(
+                        context: context,
+                        builder:
+                            (context) => AlertDialog(
+                              scrollable: true,
+                              title: Text(
+                                languageService.text('privacy.title'),
+                              ),
+                              content: Text(
+                                'WalletWally · Steppefort Labs\n'
+                                'steppefort.com@gmail.com\n\n'
+                                '${languageService.text('privacy.body')}',
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: Text(
+                                    languageService.text('common.ok'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                      ),
+                ),
               if (onChangePassword != null)
                 TextButton.icon(
                   onPressed: () {
@@ -107,7 +142,9 @@ class _SettingsDialog extends StatelessWidget {
                   for (final seconds in SettingsService.autoLockOptionsSeconds)
                     DropdownMenuItem<int>(
                       value: seconds,
-                      child: Text(_autoLockTimeoutLabel(languageService, seconds)),
+                      child: Text(
+                        _autoLockTimeoutLabel(languageService, seconds),
+                      ),
                     ),
                 ],
                 onChanged: (seconds) async {
@@ -115,6 +152,20 @@ class _SettingsDialog extends StatelessWidget {
                   await save(settingsService.setAutoLockSeconds(seconds));
                 },
               ),
+              if (onRemoveVault != null) ...[
+                const Divider(height: 32),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onRemoveVault!();
+                  },
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: Text(languageService.text('removal.title')),
+                ),
+              ],
             ],
           ),
         ),

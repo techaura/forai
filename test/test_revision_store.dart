@@ -7,6 +7,12 @@ class TestRevisionStore implements RevisionStore {
   bool failWrites = false;
 
   @override
+  Future<void> forgetActive() async {
+    history.remove(active?.id);
+    active = null;
+  }
+
+  @override
   Future<VaultStamp?> read([String? id]) async =>
       id == null ? active : history[id];
 

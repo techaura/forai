@@ -171,7 +171,7 @@ bool SystemPaste::Ready() const {
                          GetClipboardSequenceNumber() == sequence_));
 }
 
-bool SystemPaste::WriteClipboard(const std::string& value) {
+bool SystemPaste::WriteClipboard(const std::string& value, DWORD& sequence, bool manual) {
   const UINT exclude = RegisterClipboardFormatW(
       L"ExcludeClipboardContentFromMonitorProcessing");
   if (!exclude || value.empty() || value.size() > INT_MAX ||
@@ -182,15 +182,16 @@ bool SystemPaste::WriteClipboard(const std::string& value) {
   if (length <= 0 || !OpenForWallet(wallet_)) return false;
   const DWORD flag = 1;
   bool written = false;
-  if (Ready() && EmptyClipboard() && Put(exclude, &flag, sizeof(flag))) {
+  const bool ready = manual ? GetForegroundWindow() == wallet_ : Ready();
+  if (ready && EmptyClipboard() && Put(exclude, &flag, sizeof(flag))) {
     std::wstring text(length, L'\0');
     if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, value.data(),
                             size, text.data(), length) == length) {
       written = Put(CF_UNICODETEXT, text.c_str(), (text.size() + 1) * sizeof(wchar_t));
     }
     SecureZeroMemory(text.data(), text.size() * sizeof(wchar_t));
-    sequence_ = GetClipboardSequenceNumber();
-    if (!sequence_) {
+    sequence = GetClipboardSequenceNumber();
+    if (!sequence) {
       EmptyClipboard();
       written = false;
     }
@@ -200,7 +201,7 @@ bool SystemPaste::WriteClipboard(const std::string& value) {
   // Compare subsequent changes against the published sequence.
   if (written && GetClipboardOwner() == wallet_) {
     const DWORD published = GetClipboardSequenceNumber();
-    if (published) sequence_ = published;
+    if (published) sequence = published;
   }
   return written;
 }
@@ -210,19 +211,45 @@ bool SystemPaste::Finish() {
   hotkey_target_ = false;
   target_ = nullptr;
   title_.clear();
-  if (!sequence_) return true;
+  const bool cleared = ClearOwned(sequence_);
+  if (cleared) sequence_ = 0;
+  return cleared;
+}
+
+bool SystemPaste::ClearOwned(DWORD sequence) {
+  if (!sequence) return true;
   if (!OpenForWallet(wallet_)) return false;
   const bool owned = GetClipboardOwner() == wallet_ &&
-                     GetClipboardSequenceNumber() == sequence_;
+                     GetClipboardSequenceNumber() == sequence;
   const bool cleared = !owned || EmptyClipboard();
   CloseClipboard();
-  if (cleared) sequence_ = 0;
   return cleared;
 }
 
 void SystemPaste::Handle(const flutter::MethodCall<Value>& call,
                          std::unique_ptr<flutter::MethodResult<Value>> result) {
   const auto& method = call.method_name();
+  if (method == "copy") {
+    const auto* text = call.arguments()
+        ? std::get_if<std::string>(call.arguments()) : nullptr;
+    DWORD sequence = 0;
+    if (!text || !WriteClipboard(*text, sequence, true)) {
+      result->Error("copy");
+    } else {
+      result->Success(Value(static_cast<int64_t>(sequence)));
+    }
+    return;
+  }
+  if (method == "clearCopy") {
+    const auto* token = call.arguments();
+    if (!token || (!std::holds_alternative<int32_t>(*token) &&
+                   !std::holds_alternative<int64_t>(*token))) {
+      result->Error("sequence");
+      return;
+    }
+    result->Success(Value(ClearOwned(static_cast<DWORD>(token->LongValue()))));
+    return;
+  }
   if (method == "prepare") {
     if (!Finish() || GetForegroundWindow() != wallet_) {
       result->Error("target");
@@ -280,7 +307,7 @@ void SystemPaste::Handle(const flutter::MethodCall<Value>& call,
     }
     const auto* text = call.arguments()
         ? std::get_if<std::string>(call.arguments()) : nullptr;
-    ok = text && Ready() && WriteClipboard(*text) && Ready() && SendShortcut(false);
+    ok = text && Ready() && WriteClipboard(*text, sequence_, false) && Ready() && SendShortcut(false);
   } else {
     result->NotImplemented();
     return;

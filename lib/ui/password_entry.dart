@@ -403,13 +403,17 @@ class _PasswordDetailsState extends State<PasswordDetails> {
                         busy
                             ? null
                             : () async {
-                              await ClipboardService.copyText(value);
+                              final copied = await ClipboardService.copyText(
+                                value,
+                              );
                               if (!context.mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
                                     t(
-                                      'details.artifactCopied',
+                                      copied
+                                          ? 'details.artifactCopied'
+                                          : 'details.copyFailed',
                                       parameters: {'artifactName': label},
                                     ),
                                   ),

@@ -28,6 +28,7 @@ class WalletPage extends StatefulWidget {
   final TreePreferences? treePreferences;
   final int revision;
   final Future<void> Function() onChangePassword;
+  final Future<void> Function()? onRemoveVault;
   final Future<void> Function() onLock;
   final Future<void> Function() onExportVault;
   final Future<void> Function() onImportVault;
@@ -42,6 +43,7 @@ class WalletPage extends StatefulWidget {
     this.treePreferences,
     required this.revision,
     required this.onChangePassword,
+    this.onRemoveVault,
     required this.onLock,
     required this.onExportVault,
     required this.onImportVault,
@@ -714,6 +716,7 @@ class _WalletPageState extends State<WalletPage> {
       onMove: _busy ? null : _move,
     );
     final details = _DetailsPanel(
+      key: ObjectKey(selected),
       node: selected,
       onEditPassword: _busy ? null : () => _editPassword(selected),
     );
@@ -779,6 +782,7 @@ class _WalletPageState extends State<WalletPage> {
                     : () => showSettingsDialog(
                       context,
                       onChangePassword: widget.onChangePassword,
+                      onRemoveVault: widget.onRemoveVault,
                     ),
             icon: const Icon(Icons.settings_outlined),
           ),
@@ -1864,7 +1868,11 @@ class _DetailsPanel extends StatelessWidget {
   final VaultNode node;
   final VoidCallback? onEditPassword;
 
-  const _DetailsPanel({required this.node, required this.onEditPassword});
+  const _DetailsPanel({
+    super.key,
+    required this.node,
+    required this.onEditPassword,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1925,10 +1933,6 @@ class _DetailsPanel extends StatelessWidget {
             onEdit: onEditPassword,
           ),
         ],
-        if (node.kind == 'github-ssh') ...[
-          const SizedBox(height: 20),
-          _GithubPublicKey(node: node),
-        ],
         if (node.meta.isNotEmpty) ...[
           const SizedBox(height: 20),
           Text(
@@ -1960,7 +1964,12 @@ class _DetailsPanel extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
-          ...files.map((artifact) => _ArtifactCard(artifact: artifact)),
+          for (final artifact in files)
+            _ArtifactCard(
+              artifact: artifact,
+              githubPublic:
+                  node.kind == 'github-ssh' && artifact.name.endsWith('.pub'),
+            ),
         ],
         if (node.isGroup && node.children.isEmpty) ...[
           const SizedBox(height: 20),
@@ -1971,234 +1980,164 @@ class _DetailsPanel extends StatelessWidget {
   }
 }
 
-class _GithubPublicKey extends StatelessWidget {
-  final VaultNode node;
+class _ArtifactCard extends StatefulWidget {
+  final VaultArtifact artifact;
+  final bool githubPublic;
 
-  const _GithubPublicKey({required this.node});
+  _ArtifactCard({required this.artifact, this.githubPublic = false})
+    : super(key: ObjectKey(artifact));
 
   @override
-  Widget build(BuildContext context) {
-    final languageService = LanguageScope.of(context);
-    VaultArtifact? publicKey;
-    for (final file in node.files) {
-      if (file.name.endsWith('.pub')) {
-        publicKey = file;
-        break;
-      }
-    }
-    if (publicKey == null) return const SizedBox.shrink();
-    final artifact = publicKey;
-    final text = utf8.decode(artifact.data, allowMalformed: true).trim();
-
-    return Card.outlined(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              languageService.text('details.githubPublicKeyTitle'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: SelectableText(
-                text,
-                style: const TextStyle(fontFamily: 'monospace'),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: () async {
-                    await ClipboardService.copyText(text);
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          languageService.text('details.githubPublicKeyCopied'),
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.copy, size: 18),
-                  label: Text(languageService.text('details.copyForGithub')),
-                ),
-                OutlinedButton.icon(
-                  onPressed:
-                      () => FileService.saveArtifact(
-                        fileName: artifact.name,
-                        bytes: artifact.data,
-                        dialogTitle: languageService.text(
-                          'fileDialogs.exportFile',
-                          parameters: {'fileName': artifact.name},
-                        ),
-                      ),
-                  icon: const Icon(Icons.save_alt, size: 18),
-                  label: Text(languageService.text('details.exportPub')),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<_ArtifactCard> createState() => _ArtifactCardState();
 }
 
-class _ArtifactCard extends StatelessWidget {
-  final VaultArtifact artifact;
+class _ArtifactCardState extends State<_ArtifactCard> {
+  late final AppLifecycleListener _lifecycle;
+  bool _revealed = false;
 
-  const _ArtifactCard({required this.artifact});
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        if (_revealed && state != AppLifecycleState.resumed) {
+          setState(() => _revealed = false);
+        }
+      },
+    );
+  }
 
-  bool get _isText =>
-      artifact.contentType.startsWith('text/') ||
-      artifact.name.endsWith('.pub') ||
-      artifact.name.endsWith('.txt') ||
-      artifact.name.endsWith('.json') ||
-      artifact.name.endsWith('.pem');
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  VaultArtifact get artifact => widget.artifact;
+
+  // Format determines whether a preview is possible, never whether it is safe.
+  bool get _isText {
+    final name = artifact.name.toLowerCase();
+    return artifact.contentType.startsWith('text/') ||
+        artifact.contentType == 'application/json' ||
+        artifact.contentType == 'application/x-openssh-private-key' ||
+        ['.pub', '.txt', '.json', '.pem'].any(name.endsWith);
+  }
+
+  String _text() =>
+      utf8.decode(artifact.data, allowMalformed: true).trimRight();
+
+  void _notify(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _copy() async {
+    final t = LanguageScope.of(context).text;
+    final copied = await ClipboardService.copyText(_text());
+    if (!mounted) return;
+    _notify(
+      !copied
+          ? t('details.copyFailed')
+          : widget.githubPublic
+          ? t('details.githubPublicKeyCopied')
+          : t(
+            'details.artifactCopied',
+            parameters: {'artifactName': artifact.name},
+          ),
+    );
+  }
+
+  Future<void> _export() async {
+    final t = LanguageScope.of(context).text;
+    try {
+      final saved = await FileService.saveArtifact(
+        fileName: artifact.name,
+        bytes: artifact.data,
+        dialogTitle: t(
+          'fileDialogs.exportFile',
+          parameters: {'fileName': artifact.name},
+        ),
+      );
+      if (saved != null) _notify(t('details.saved'));
+    } catch (_) {
+      _notify(t('details.saveFailed'));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final languageService = LanguageScope.of(context);
-    final text =
-        _isText
-            ? utf8.decode(artifact.data, allowMalformed: true).trimRight()
-            : null;
-
-    Widget artifactInfo() {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${artifact.name} · ${artifact.data.length} B',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-          if (artifact.contentType.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              artifact.contentType,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ],
-      );
-    }
-
-    Widget copyButton() {
-      return TextButton.icon(
-        onPressed:
-            text == null
-                ? null
-                : () async {
-                  await ClipboardService.copyText(text);
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        languageService.text(
-                          'details.artifactCopied',
-                          parameters: {'artifactName': artifact.name},
-                        ),
-                      ),
-                    ),
-                  );
-                },
-        icon: const Icon(Icons.copy, size: 18),
-        label: Text(languageService.text('details.copy')),
-      );
-    }
-
-    Widget exportButton() {
-      return TextButton.icon(
-        onPressed:
-            () => FileService.saveArtifact(
-              fileName: artifact.name,
-              bytes: artifact.data,
-              dialogTitle: languageService.text(
-                'fileDialogs.exportFile',
-                parameters: {'fileName': artifact.name},
-              ),
-            ),
-        icon: const Icon(Icons.save_alt, size: 18),
-        label: Text(languageService.text('details.export')),
-      );
-    }
-
-    Widget textBody() {
-      final value = text;
-      if (value == null) {
-        return const SizedBox.shrink();
-      }
-
-      final selectable = SelectableText(
-        value,
-        style: const TextStyle(fontFamily: 'monospace'),
-      );
-
-      if (!value.contains('\n')) {
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: selectable,
-        );
-      }
-
-      return selectable;
-    }
-
+    final t = LanguageScope.of(context).text;
     return Card.outlined(
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final narrow = constraints.maxWidth < 520;
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.githubPublic)
+              Text(
+                t('details.githubPublicKeyTitle'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            Text(
+              '${artifact.name} · ${artifact.data.length} B',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            if (artifact.contentType.isNotEmpty)
+              Text(
+                artifact.contentType,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            Wrap(
+              spacing: 4,
               children: [
-                if (narrow) ...[
-                  artifactInfo(),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: [if (text != null) copyButton(), exportButton()],
-                  ),
-                ] else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: artifactInfo()),
-                      const SizedBox(width: 8),
-                      if (text != null) copyButton(),
-                      exportButton(),
-                    ],
-                  ),
-                if (text != null) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color:
-                          Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
+                if (_isText) ...[
+                  TextButton.icon(
+                    onPressed: () => setState(() => _revealed = !_revealed),
+                    icon: Icon(
+                      _revealed ? Icons.visibility_off : Icons.visibility,
+                      size: 18,
                     ),
-                    child: textBody(),
+                    label: Text(t(_revealed ? 'details.hide' : 'details.show')),
+                  ),
+                  TextButton.icon(
+                    onPressed: _copy,
+                    icon: const Icon(Icons.copy, size: 18),
+                    label: Text(
+                      t(
+                        widget.githubPublic
+                            ? 'details.copyForGithub'
+                            : 'details.copy',
+                      ),
+                    ),
                   ),
                 ],
+                TextButton.icon(
+                  onPressed: _export,
+                  icon: const Icon(Icons.save_alt, size: 18),
+                  label: Text(
+                    t(
+                      widget.githubPublic
+                          ? 'details.exportPub'
+                          : 'details.export',
+                    ),
+                  ),
+                ),
               ],
-            );
-          },
+            ),
+            if (_isText && _revealed)
+              SelectionContainer.disabled(
+                child: Text(
+                  _text(),
+                  style: const TextStyle(fontFamily: 'monospace'),
+                ),
+              ),
+          ],
         ),
       ),
     );

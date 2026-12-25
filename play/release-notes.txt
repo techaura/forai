@@ -1,0 +1,3 @@
+<en-US>
+Create an encrypted offline vault for passwords, keys and files. Generate passwords, transfer selected folders in encrypted packages and type into a paired computer over Bluetooth on compatible phones. You can delete the local vault from Settings. For this closed test, use sample data only.
+</en-US>

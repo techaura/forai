@@ -12,12 +12,18 @@ class ClipboardService {
     'com.steppefort.keywallet_multios/clipboard',
   );
 
+  static const _windowsClipboardChannel = MethodChannel(
+    'com.steppefort.walletwally/paste',
+  );
+  static bool get _isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
   static final _sha256 = Sha256();
   static final _lifecycleObserver = _ClipboardLifecycleObserver();
 
   static SettingsService? _settingsService;
   static Timer? _clearTimer;
-  static String? _ownedFingerprint;
+  static Object? _ownedToken;
   static bool _observingLifecycle = false;
   static bool _isResumed = true;
 
@@ -43,25 +49,37 @@ class ClipboardService {
     _onSettingsChanged();
   }
 
-  static Future<void> copyText(String value) async {
-    final timeoutSeconds = _settingsService?.clipboardClearSeconds ?? 0;
-    final trackForClear = timeoutSeconds > 0;
-    final fingerprint =
-        !_isAndroid && trackForClear ? await _fingerprint(value) : null;
-
-    final copied = await _writeClipboardText(
-      value,
-      sensitive: _isAndroid,
-      trackForClear: trackForClear,
-    );
+  static Future<bool> copyText(String value) async {
+    final track = (_settingsService?.clipboardClearSeconds ?? 0) > 0;
+    Object? token;
+    try {
+      if (_isWindows) {
+        final sequence = await _windowsClipboardChannel.invokeMethod<int>(
+          'copy',
+          value,
+        );
+        if (sequence == null || sequence == 0) return false;
+        if (track) token = sequence;
+      } else if (_isAndroid) {
+        await _androidClipboardChannel.invokeMethod<void>('setSensitiveText', {
+          'text': value,
+          'trackForClear': track,
+        });
+      } else {
+        if (track) token = await _fingerprint(value);
+        await Clipboard.setData(ClipboardData(text: value));
+      }
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
 
     _clearTimer?.cancel();
     _clearTimer = null;
-    _ownedFingerprint = _isAndroid ? null : (copied ? fingerprint : null);
-
-    if (!_isResumed && fingerprint != null) {
-      _scheduleClear();
-    }
+    _ownedToken = token;
+    if (!_isResumed && token != null) _scheduleClear();
+    return true;
   }
 
   static void _onSettingsChanged() {
@@ -70,7 +88,7 @@ class ClipboardService {
     if (timeoutSeconds <= 0) {
       _clearTimer?.cancel();
       _clearTimer = null;
-      _ownedFingerprint = null;
+      _ownedToken = null;
 
       if (_isAndroid) {
         unawaited(_disableAndroidOwnedClear());
@@ -78,7 +96,7 @@ class ClipboardService {
       return;
     }
 
-    if (!_isResumed && _ownedFingerprint != null) {
+    if (!_isResumed && _ownedToken != null) {
       _scheduleClear();
     }
   }
@@ -114,7 +132,7 @@ class ClipboardService {
       _clearTimer = null;
 
       if ((_settingsService?.clipboardClearSeconds ?? 0) > 0 &&
-          _ownedFingerprint != null) {
+          _ownedToken != null) {
         unawaited(_clearIfOwned());
       }
     }
@@ -126,7 +144,7 @@ class ClipboardService {
 
     final timeoutSeconds = _settingsService?.clipboardClearSeconds ?? 0;
 
-    if (timeoutSeconds <= 0 || _ownedFingerprint == null) {
+    if (timeoutSeconds <= 0 || _ownedToken == null) {
       return;
     }
 
@@ -144,8 +162,25 @@ class ClipboardService {
     _clearTimer?.cancel();
     _clearTimer = null;
 
-    final expectedFingerprint = _ownedFingerprint;
+    final expectedFingerprint = _ownedToken;
     if (expectedFingerprint == null) {
+      return;
+    }
+
+    if (expectedFingerprint is int) {
+      try {
+        final cleared = await _windowsClipboardChannel.invokeMethod<bool>(
+          'clearCopy',
+          expectedFingerprint,
+        );
+        if (cleared == true && _ownedToken == expectedFingerprint) {
+          _ownedToken = null;
+        }
+      } on PlatformException {
+        // Keep the sequence for a later retry.
+      } on MissingPluginException {
+        // Never substitute an unconditional clipboard write.
+      }
       return;
     }
 
@@ -156,13 +191,13 @@ class ClipboardService {
 
     final currentText = current.text;
 
-    if (_ownedFingerprint != expectedFingerprint) {
+    if (_ownedToken != expectedFingerprint) {
       return;
     }
 
     if (currentText == null ||
         await _fingerprint(currentText) != expectedFingerprint) {
-      _ownedFingerprint = null;
+      _ownedToken = null;
       return;
     }
 
@@ -173,20 +208,23 @@ class ClipboardService {
 
     final latestText = latest.text;
 
-    if (_ownedFingerprint != expectedFingerprint) {
+    if (_ownedToken != expectedFingerprint) {
       return;
     }
 
     if (latestText == null ||
         await _fingerprint(latestText) != expectedFingerprint) {
-      _ownedFingerprint = null;
+      _ownedToken = null;
       return;
     }
 
-    final cleared = await _writeClipboardText('', sensitive: false);
-
-    if (cleared && _ownedFingerprint == expectedFingerprint) {
-      _ownedFingerprint = null;
+    try {
+      await Clipboard.setData(const ClipboardData(text: ''));
+      if (_ownedToken == expectedFingerprint) _ownedToken = null;
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
     }
   }
 
@@ -200,40 +238,6 @@ class ClipboardService {
     } on MissingPluginException catch (error) {
       debugPrint('Clipboard read plugin missing: $error');
       return const _ClipboardReadResult(success: false);
-    }
-  }
-
-  static Future<bool> _writeClipboardText(
-    String value, {
-    required bool sensitive,
-    bool trackForClear = false,
-  }) async {
-    if (_isAndroid && sensitive) {
-      try {
-        await _androidClipboardChannel.invokeMethod<void>(
-          'setSensitiveText',
-          <String, Object?>{'text': value, 'trackForClear': trackForClear},
-        );
-        return true;
-      } on PlatformException catch (error) {
-        debugPrint(
-          'Sensitive Android clipboard write failed: '
-          '${error.code}: ${error.message}',
-        );
-      } on MissingPluginException catch (error) {
-        debugPrint('Sensitive Android clipboard plugin missing: $error');
-      }
-    }
-
-    try {
-      await Clipboard.setData(ClipboardData(text: value));
-      return true;
-    } on PlatformException catch (error) {
-      debugPrint('Clipboard write failed: ${error.code}: ${error.message}');
-      return false;
-    } on MissingPluginException catch (error) {
-      debugPrint('Clipboard write plugin missing: $error');
-      return false;
     }
   }
 

@@ -14,8 +14,10 @@ import '../services/language_service.dart';
 import '../services/settings_service.dart';
 import 'language_scope.dart';
 import 'master_password_dialog.dart';
+import 'restore_password_dialog.dart';
 import 'settings_scope.dart';
 import 'unlock_page.dart';
+import 'vault_removal_dialog.dart';
 import 'wallet_page.dart';
 
 /// Application shell.
@@ -29,12 +31,14 @@ class WalletWallyApp extends StatelessWidget {
   final LanguageService languageService;
   final SettingsService settingsService;
   final VaultRepository repository;
+  final bool reviewRemovalOnly;
 
   WalletWallyApp({
     super.key,
     required this.languageService,
     required this.settingsService,
     VaultRepository? repository,
+    this.reviewRemovalOnly = false,
   }) : repository = repository ?? VaultRepository();
 
   @override
@@ -78,11 +82,14 @@ class WalletWallyApp extends StatelessWidget {
             );
           },
 
-          home: _WalletWallyController(
-            key: _controllerKey,
-            repository: repository,
-            settingsService: settingsService,
-          ),
+          home:
+              reviewRemovalOnly
+                  ? UninstallReviewPage(repository: repository)
+                  : _WalletWallyController(
+                    key: _controllerKey,
+                    repository: repository,
+                    settingsService: settingsService,
+                  ),
         );
       },
     );
@@ -159,12 +166,17 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
   VaultRepository get _repository => widget.repository;
 
   Timer? _autoLockTimer;
+  final _idle = Stopwatch();
+  DateTime? _lastActivity;
+  static const _sessionChannel = MethodChannel(
+    'com.steppefort.walletwally/session',
+  );
   late final AppLifecycleListener _appLifecycleListener;
-  AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
   int _sessionGeneration = 0;
 
   bool _loading = true;
   bool _busy = false;
+  bool _restoring = false;
   bool _hasVault = false;
   String? _error;
   OpenedVault? _opened;
@@ -172,10 +184,11 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
   @override
   void initState() {
     super.initState();
-    _lifecycleState =
-        WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
     widget.settingsService.addListener(_handleSettingsChanged);
     ExternalUiGuard.addListener(_handleExternalUiActivityChanged);
+    _sessionChannel.setMethodCallHandler((call) async {
+      if (call.method == 'lock') await _lock();
+    });
     _appLifecycleListener = AppLifecycleListener(
       onStateChange: _handleAppLifecycleState,
     );
@@ -195,6 +208,8 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
   @override
   void dispose() {
     _cancelAutoLockTimer();
+    _sessionChannel.setMethodCallHandler(null);
+    ExternalUiGuard.invalidate();
     widget.settingsService.removeListener(_handleSettingsChanged);
     ExternalUiGuard.removeListener(_handleExternalUiActivityChanged);
     _appLifecycleListener.dispose();
@@ -203,30 +218,34 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
   }
 
   void _handleSettingsChanged() {
-    _restartAutoLockTimer();
+    _autoLockTimer?.cancel();
+    _autoLockTimer = null;
+    _checkDeadline();
   }
 
   void _handleExternalUiActivityChanged(bool isActive) {
-    if (isActive) {
-      _cancelAutoLockTimer();
-    } else {
+    if (isActive && _lastActivity == null) {
+      // Bound the file picker lifetime even when starting from the login page.
       _restartAutoLockTimer();
+    } else if (_checkDeadline() && !isActive && _opened == null) {
+      _cancelAutoLockTimer();
     }
   }
 
   void _handleAppLifecycleState(AppLifecycleState state) {
-    _lifecycleState = state;
-
     switch (state) {
       case AppLifecycleState.resumed:
-        _restartAutoLockTimer();
+        _checkDeadline();
         return;
       case AppLifecycleState.inactive:
+        // A pending review or migration must not authorize a restore after
+        // the user has left the app with the password already submitted.
+        if (_restoring) unawaited(_lock());
         return;
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
         if (ExternalUiGuard.isActive) {
-          _cancelAutoLockTimer();
+          _checkDeadline();
           return;
         }
         if (_opened != null || _busy) {
@@ -241,31 +260,43 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
 
   void _registerUserActivity() {
     if (_opened == null || ExternalUiGuard.isActive) return;
-    _restartAutoLockTimer();
+    if (_checkDeadline()) _restartAutoLockTimer();
   }
 
   void _cancelAutoLockTimer() {
     _autoLockTimer?.cancel();
     _autoLockTimer = null;
+    _lastActivity = null;
+    _idle.stop();
   }
 
   void _restartAutoLockTimer() {
     _cancelAutoLockTimer();
 
-    if (_opened == null || ExternalUiGuard.isActive) return;
-    if (_lifecycleState == AppLifecycleState.hidden ||
-        _lifecycleState == AppLifecycleState.paused ||
-        _lifecycleState == AppLifecycleState.detached) {
-      return;
-    }
+    if (_opened == null && !ExternalUiGuard.isActive) return;
+    _lastActivity = DateTime.now();
+    _idle
+      ..reset()
+      ..start();
+    _checkDeadline();
+  }
 
+  bool _checkDeadline() {
+    final last = _lastActivity;
+    if (last == null) return true;
     final seconds = widget.settingsService.autoLockSeconds;
-    if (seconds <= 0) return;
-
-    _autoLockTimer = Timer(Duration(seconds: seconds), () {
-      if (!mounted || _opened == null || ExternalUiGuard.isActive) return;
+    if (seconds <= 0) return true;
+    // Include sleep, and never extend the session on a backward clock change.
+    final wall = DateTime.now().difference(last);
+    final elapsed = _idle.elapsed;
+    final remaining =
+        Duration(seconds: seconds) - (wall > elapsed ? wall : elapsed);
+    if (wall.isNegative || remaining <= Duration.zero) {
       unawaited(_lock());
-    });
+      return false;
+    }
+    _autoLockTimer ??= Timer(remaining, () => unawaited(_lock()));
+    return true;
   }
 
   Future<void> _probe() async {
@@ -297,7 +328,9 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
     try {
       final opened = await action();
       if (opened == null) return;
-      if (!mounted || operationGeneration != _sessionGeneration) {
+      if (!mounted ||
+          !_checkDeadline() ||
+          operationGeneration != _sessionGeneration) {
         opened.key.destroy();
         if (mounted) await _probe();
         return;
@@ -440,147 +473,61 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
     }
   }
 
-  Future<void> _import(String password) async {
-    final languageService = LanguageScope.of(context);
-
-    if (password.isEmpty) {
-      setState(
-        () => _error = languageService.text('vault.passwordBeforeImport'),
-      );
-      return;
-    }
-
-    final picked = await FileService.pickVault(
-      dialogTitle: languageService.text('fileDialogs.importVault'),
-    );
-    if (picked == null || !mounted) return;
-    await _unlock(password, imported: picked.bytes);
-  }
-
   Future<void> _export() async {
     final languageService = LanguageScope.of(context);
-
+    final opened = _opened;
+    if (opened == null) return;
     try {
-      final opened = _opened;
-      if (opened == null) return;
       final Uint8List raw = await _repository.readRaw(opened: opened);
       if (!mounted || !identical(opened, _opened)) return;
-      await FileService.saveVault(
+      final saved = await FileService.saveVault(
         raw,
         dialogTitle: languageService.text('fileDialogs.exportVault'),
       );
-      if (!mounted) return;
+      if (!mounted || saved == null || !identical(opened, _opened)) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(languageService.text('vault.exported'))),
       );
-    } catch (error) {
-      if (!mounted) return;
+    } catch (_) {
+      if (!mounted || !identical(opened, _opened)) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            languageService.text(
-              'vault.exportFailed',
-              parameters: {'error': _friendlyError(error)},
-            ),
-          ),
-        ),
+        SnackBar(content: Text(languageService.text('details.saveFailed'))),
       );
     }
   }
 
-  Future<void> _importFromWorkspace() async {
-    final languageService = LanguageScope.of(context);
+  Future<void> _restoreVault() async {
+    if (_busy || ExternalUiGuard.isActive) return;
+    final generation = _sessionGeneration;
+    final language = LanguageScope.of(context);
     final picked = await FileService.pickVault(
-      dialogTitle: languageService.text('fileDialogs.importVault'),
+      dialogTitle: language.text('fileDialogs.importVault'),
     );
-    if (picked == null || !mounted) return;
+    if (picked == null || !mounted || generation != _sessionGeneration) return;
     await _importPickedVault(picked);
   }
 
   Future<void> _importPickedVault(PickedVaultFile picked) async {
-    if (!mounted) return;
-
-    final languageService = LanguageScope.of(context);
-    final password = await _askPassword(
-      title: languageService.text(
-        'vault.importTitle',
-        parameters: {'fileName': picked.name},
-      ),
-      message: languageService.text('vault.importReplaceWarning'),
-    );
-    if (!mounted || password == null || password.isEmpty) return;
-    await _unlock(password, imported: picked.bytes);
-  }
-
-  Future<String?> _askPassword({
-    required String title,
-    required String message,
-  }) async {
-    final languageService = LanguageScope.of(context);
-    // Do not create/dispose a TextEditingController around showDialog().
-    // showDialog's Future completes when Navigator.pop() is called, while the
-    // dialog route may still be rebuilding during its exit animation. Disposing
-    // the controller immediately can therefore leave the fading TextField with
-    // a disposed controller. Keep only the current text value here instead.
-    var password = '';
-    var obscure = true;
-
-    return showDialog<String>(
+    if (!mounted || _busy) return;
+    final generation = _sessionGeneration;
+    final password = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder:
-          (dialogContext) => StatefulBuilder(
-            builder:
-                (context, setDialogState) => AlertDialog(
-                  title: Text(title),
-                  content: SizedBox(
-                    width: 440,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(message),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          autofocus: true,
-                          obscureText: obscure,
-                          onChanged: (value) => password = value,
-                          decoration: InputDecoration(
-                            labelText: languageService.text(
-                              'vault.importPassword',
-                            ),
-                            border: const OutlineInputBorder(),
-                            suffixIcon: IconButton(
-                              onPressed:
-                                  () =>
-                                      setDialogState(() => obscure = !obscure),
-                              icon: Icon(
-                                obscure
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
-                              ),
-                            ),
-                          ),
-                          onFieldSubmitted:
-                              (_) => Navigator.of(dialogContext).pop(password),
-                        ),
-                      ],
-                    ),
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: Text(languageService.text('common.cancel')),
-                    ),
-                    FilledButton(
-                      onPressed:
-                          () => Navigator.of(dialogContext).pop(password),
-                      child: Text(languageService.text('common.import')),
-                    ),
-                  ],
-                ),
-          ),
+      builder: (_) => RestorePasswordDialog(fileName: picked.name),
     );
+    if (!mounted ||
+        generation != _sessionGeneration ||
+        password == null ||
+        password.isEmpty ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    _restoring = true;
+    try {
+      await _unlock(password, imported: picked.bytes);
+    } finally {
+      _restoring = false;
+    }
   }
 
   Future<void> _persistOpenedVault() async {
@@ -607,13 +554,49 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
     }
 
     setState(() => _opened = saved);
-    _restartAutoLockTimer();
+    _checkDeadline();
+  }
+
+  Future<void> _removeVault() async {
+    final opened = _opened;
+    if (opened == null || _busy) return;
+    final language = LanguageScope.of(context);
+    String result = 'removal.failed';
+    var started = false;
+    try {
+      final plan = await _repository.reviewRemoval(opened: opened);
+      if (!mounted || !identical(opened, _opened)) return;
+      final legacy = await confirmVaultRemoval(context, plan);
+      if (!mounted ||
+          legacy == null ||
+          !identical(opened, _opened) ||
+          !_checkDeadline()) {
+        return;
+      }
+      started = true;
+      setState(() => _busy = true);
+      await _lock();
+      await _repository.removeLocalVault(plan, includeLegacy: legacy);
+      result = 'removal.done';
+    } catch (_) {
+      // Partial deletion is possible, including a failed metadata update.
+    } finally {
+      if (started && mounted) {
+        await _probe();
+        if (mounted) setState(() => _busy = false);
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(language.text(result))));
   }
 
   Future<void> _lock() async {
     if (!mounted) return;
 
     unawaited(BluetoothKeyboard.close());
+    ExternalUiGuard.invalidate();
     _cancelAutoLockTimer();
     _sessionGeneration++;
 
@@ -644,7 +627,7 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
         error: _error,
         onUnlock: _unlock,
         onCreate: _create,
-        onImport: _import,
+        onImport: _restoreVault,
       );
     }
 
@@ -657,15 +640,18 @@ class _WalletWallyControllerState extends State<_WalletWallyController> {
           vault: _opened!.vault,
           revision: _opened!.revision,
           onChangePassword: _changePassword,
+          onRemoveVault: _removeVault,
           onLock: _lock,
           onExportVault: _export,
-          onImportVault: _importFromWorkspace,
+          onImportVault: _restoreVault,
           onImportPickedVault: _importPickedVault,
           onCheckSession: () async {
             final opened = _opened;
             if (opened == null) throw StateError('Locked');
             await _repository.readRaw(opened: opened);
-            if (!identical(_opened, opened)) throw StateError('Session changed');
+            if (!identical(_opened, opened)) {
+              throw StateError('Session changed');
+            }
           },
           onPersist: _persistOpenedVault,
         ),

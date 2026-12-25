@@ -1,0 +1,9 @@
+WalletWally
+
+Coffre hors ligne pour mots de passe, clés et fichiers, sans compte ni suivi.
+
+WalletWally chiffre vos identifiants, mots de passe, textes de récupération, clés et fichiers sur Android. L’application fonctionne hors ligne, sans publicité, analyse ni synchronisation cloud. Steppefort Labs ne peut ni ouvrir votre coffre ni réinitialiser votre mot de passe principal.
+
+Classez vos entrées, générez des mots de passe de 12 à 256 caractères, copiez des champs et réglez le verrouillage automatique. Sur les téléphones compatibles, saisissez un champ par Bluetooth sur un ordinateur associé. Vérifiez la fenêtre active avant la saisie.
+
+Importez les éléments et dossiers choisis avec un module chiffré. Une restauration complète remplace le coffre. Gardez une sauvegarde avant de désinstaller l’application. Les fichiers exportés séparément peuvent être en clair.

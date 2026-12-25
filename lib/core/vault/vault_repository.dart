@@ -12,6 +12,7 @@ import '../formats/kwv2.dart';
 import 'revision_store.dart';
 import 'vault.dart';
 import 'vault_files.dart';
+import 'vault_removal.dart';
 
 enum VaultReview { unverified, replacement, rollback, conflict }
 
@@ -47,7 +48,29 @@ class VaultRepository {
     return raw;
   });
 
-  Future<T> _exclusive<T>(Future<T> Function(VaultFiles) operation) async {
+  Future<VaultRemovalPlan> reviewRemoval({OpenedVault? opened}) =>
+      _exclusive((files) async {
+        final plan = await VaultRemovalPlan.inspect(files);
+        if (opened != null &&
+            (await _store.read() != opened.stamp ||
+                plan.currentDigest != opened.stamp.digest)) {
+          throw const RevisionStoreException();
+        }
+        return plan;
+      }, recover: false);
+
+  Future<void> removeLocalVault(
+    VaultRemovalPlan plan, {
+    required bool includeLegacy,
+  }) => _exclusive(
+    (files) => plan.execute(files, includeLegacy: includeLegacy),
+    recover: false,
+  );
+
+  Future<T> _exclusive<T>(
+    Future<T> Function(VaultFiles) operation, {
+    bool recover = true,
+  }) async {
     if (_inProgress) throw StateError('Vault operation already in progress');
     _inProgress = true;
     try {
@@ -56,7 +79,7 @@ class VaultRepository {
         directory: directory,
         legacyDirectory: legacyDirectory,
       );
-      return await files.locked(operation);
+      return await files.locked(operation, recover: recover);
     } finally {
       _inProgress = false;
     }

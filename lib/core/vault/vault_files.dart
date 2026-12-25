@@ -56,11 +56,14 @@ class VaultFiles {
   File get _pending => File('${target.path}.tmp');
   File get _backup => File('${target.path}.bak');
 
-  Future<T> locked<T>(Future<T> Function(VaultFiles) action) async {
+  Future<T> locked<T>(
+    Future<T> Function(VaultFiles) action, {
+    bool recover = true,
+  }) async {
     final lock = await File('${target.path}.lock').open(mode: FileMode.append);
     try {
       await lock.lock(FileLock.exclusive);
-      await _recover();
+      if (recover) await _recover();
       return await action(this);
     } finally {
       await lock.close();

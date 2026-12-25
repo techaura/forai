@@ -139,15 +139,13 @@ void main() {
         return null;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(android, null));
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-        if (call.method == 'Clipboard.setData') {
-          clipboard = call.arguments['text'] as String;
-        }
-        return null;
+      const windows = MethodChannel('com.steppefort.walletwally/paste');
+      messenger.setMockMethodCallHandler(windows, (call) async {
+        expect(call.method, 'copy');
+        clipboard = call.arguments as String;
+        return 42;
       });
-      addTearDown(
-        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
-      );
+      addTearDown(() => messenger.setMockMethodCallHandler(windows, null));
       final copy = find.text('Copy').last;
       await tester.ensureVisible(copy);
       await tester.pumpAndSettle();

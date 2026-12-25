@@ -1,0 +1,9 @@
+WalletWally
+
+Offline-Tresor für Passwörter, Schlüssel und Dateien ohne Konto oder Tracking.
+
+WalletWally speichert Anmeldedaten, Passwörter, Wiederherstellungstexte, Schlüssel und Dateien verschlüsselt auf Ihrem Android-Gerät. Die App funktioniert offline, ohne Werbung, Analyse oder Cloud-Synchronisierung. Steppefort Labs hat keinen Zugriff und kann das Master-Passwort nicht zurücksetzen.
+
+Ordnen Sie Einträge in Ordnern, erstellen Sie Passwörter mit 12 bis 256 Zeichen und stellen Sie die automatische Sperre ein. Kopieren Sie einzelne Felder oder tippen Sie sie mit einem kompatiblen Telefon per Bluetooth auf einem gekoppelten Computer. Prüfen Sie zuerst das aktive Fenster.
+
+Ein verschlüsseltes Paket fügt ausgewählte Ordner und Einträge hinzu. Eine vollständige Wiederherstellung ersetzt den Tresor. Sichern Sie den Tresor vor der Deinstallation. Einzeln exportierte Dateien können unverschlüsselt sein.

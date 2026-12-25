@@ -5,7 +5,8 @@ param(
     [ValidatePattern('^[0-9A-Fa-f]{40}$')][string]$Thumbprint,
     [Parameter(Mandatory, ParameterSetName='Publisher')]
     [ValidatePattern('^https?://')][string]$TimestampUrl,
-    [Parameter(Mandatory, ParameterSetName='Test')][switch]$TestSignature
+    [Parameter(Mandatory, ParameterSetName='Test')][switch]$TestSignature,
+    [switch]$Installer
 )
 
 $ErrorActionPreference = 'Stop'
@@ -117,7 +118,14 @@ try {
     $manifest += '};'
     Set-Content -LiteralPath (Join-Path $work 'payload.h') -Value $manifest -Encoding utf8
     Set-Content -LiteralPath (Join-Path $work 'payload.rc') -Value $resources -Encoding utf8
-    & $cmake -S windows/portable -B $work -G $generator -A x64
+    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($runner)
+    if ($version.FileVersion -notmatch '^(\d+)\.(\d+)\.(\d+)\+(\d+)$') { throw 'Invalid Flutter version.' }
+    $appVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3])"
+    $fileVersion = "$appVersion.$($Matches[4])"
+    $defines = @("-DWALLET_VERSION=$($version.FileVersion)", "-DWALLET_MAJOR=$($Matches[1])",
+        "-DWALLET_MINOR=$($Matches[2])", "-DWALLET_PATCH=$($Matches[3])", "-DWALLET_BUILD=$($Matches[4])",
+        "-DWALLET_INSTALLER=$($Installer.IsPresent)")
+    & $cmake -S windows/portable -B $work -G $generator -A x64 @defines
     if ($LASTEXITCODE -ne 0) { throw 'Launcher configuration failed.' }
     & $cmake --build $work --config Release
     if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed.' }
@@ -130,6 +138,42 @@ try {
     Copy-Item -LiteralPath $launcher -Destination $target -Force
     Write-Output "Publisher SHA-256 $($cert.GetCertHashString('SHA256'))"
     Write-Output $target
+    if ($Installer) {
+        $installed = Join-Path $work 'Release/WalletWallyInstalled.exe'
+        Invoke-WalletSigning $installed
+        $check = Start-Process -FilePath $installed -ArgumentList '--verify-only' -WindowStyle Hidden -PassThru -Wait
+        if ($check.ExitCode -ne 0) { throw 'Installed launcher verification failed.' }
+        $compiler = "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe"
+        if (!(Test-Path -LiteralPath $compiler)) { $compiler = (Get-Command ISCC.exe).Source }
+        $base = "WalletWally-Free-$appVersion-x64-Setup"
+        if ($TestSignature) { $base += '-TEST' }
+        # Share the publisher with the signed uninstaller. Avoid embedding key
+        # locations or passwords in the .iss file or the ISCC command line.
+        $signScript = (Resolve-Path 'tool/sign_installer.ps1').Path
+        $signCommand = 'pwsh.exe -NoProfile -NonInteractive -File $q' + $signScript + '$q $f'
+        $previous = $env:WALLETWALLY_SETUP_SIGNING
+        try {
+            $env:WALLETWALLY_SETUP_SIGNING = ConvertTo-Json -Compress -InputObject (@($signTool) + $signOptions)
+            $setupOptions = @('/Q', "/Swallet=$signCommand", "/DAppVersion=$appVersion", "/DFileVersion=$fileVersion",
+                "/DPortableExe=$launcher", "/DInstalledExe=$installed")
+            & $compiler @setupOptions "/O$out" "/F$base" windows/installer/WalletWally.iss
+            if ($LASTEXITCODE -ne 0) { throw 'Installer compilation or signing failed.' }
+            if ($TestSignature) {
+                & $compiler @setupOptions /DSmokeTest "/O$work" /FSetupSmoke windows/installer/WalletWally.iss
+                if ($LASTEXITCODE -ne 0) { throw 'Isolated installer fixture build failed.' }
+            }
+        } finally {
+            $env:WALLETWALLY_SETUP_SIGNING = $previous
+        }
+        $setup = Join-Path $out "$base.exe"
+        $signature = Get-AuthenticodeSignature -LiteralPath $setup
+        if ($signature.SignerCertificate.Thumbprint -ne $cert.Thumbprint) { throw 'Unexpected installer signer.' }
+        if (!$TestSignature) {
+            & $signTool verify /pa /tw $setup
+            if ($LASTEXITCODE -ne 0) { throw 'Installer verification failed.' }
+        }
+        Write-Output $setup
+    }
 } finally {
     if ($testKey -and (Test-Path -LiteralPath $testKey)) {
         Remove-Item -LiteralPath $testKey

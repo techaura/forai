@@ -1,4 +1,5 @@
 #requires -Version 7.2
+param([switch]$PlayBundle)
 $ErrorActionPreference = 'Stop'
 $directory = Join-Path $env:LOCALAPPDATA 'Steppefort/WalletWally/signing'
 $previousKey = $env:WALLETWALLY_KEYSTORE
@@ -40,6 +41,22 @@ try {
     }
     Write-Output "Verified WalletWally SHA-256 $expected"
     Write-Output $apk
+    if ($PlayBundle) {
+        flutter build appbundle --release --no-pub
+        if ($LASTEXITCODE -ne 0) { throw 'Android App Bundle build failed.' }
+        $bundle = (Resolve-Path 'build/app/outputs/bundle/release/app-release.aab').Path
+        $verified = & jarsigner '-J-Duser.language=en' -verify $bundle
+        if ($LASTEXITCODE -ne 0 -or $verified -notcontains 'jar verified.' -or
+            ($verified -match 'unsigned entries')) { throw 'AAB signature verification failed.' }
+        $chain = & keytool '-J-Duser.language=en' -printcert -jarfile $bundle
+        $fingerprints = @($chain | ForEach-Object {
+            if ($_ -match '^\s*SHA256:\s*([0-9A-F:]+)\s*$') { $Matches[1].Replace(':','') }
+        })
+        if ($LASTEXITCODE -ne 0 -or $fingerprints.Count -ne 1 -or $fingerprints[0] -ne $expected) {
+            throw 'Unexpected Android App Bundle signer.'
+        }
+        Write-Output "Verified Play upload bundle $bundle"
+    }
 } finally {
     $env:WALLETWALLY_STORE_PASSWORD = $previousPassword
     $env:WALLETWALLY_KEYSTORE = $previousKey
